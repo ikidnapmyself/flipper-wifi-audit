@@ -55,7 +55,7 @@ ESP-IDF is only needed if you change `main.c`. The ready-built `.bin` covers eve
 |---|---|---|
 | `esptool` | Writing firmware to the devboard | Always |
 | `ufbt` | Building and installing the `.fap` | Always |
-| ESP-IDF 5.3 | Rebuilding the firmware | Only after editing `esp32_firmware/` |
+| ESP-IDF 5.3.2 | Rebuilding the firmware | Only after editing `esp32_firmware/` |
 | qFlipper | Copying files by hand, updating Flipper firmware | Optional |
 
 ---
@@ -82,13 +82,11 @@ On esptool 4.x the command is `esptool.py`. If more than one USB device is plugg
 
 > ⚠️ This replaces the board's stock Black Magic debugger firmware. Flipper's docs explain how to put it back.
 
-**Rebuilding from source** (only after editing `main.c`):
+**Rebuilding from source** with the ESP-IDF 5.3.2 Docker image, from the repository root:
 
 ```bash
-cd esp32_firmware
-idf.py set-target esp32s2
-idf.py build
-cd build && esptool --chip esp32s2 merge_bin -o ../wifi_survey_esp32s2_merged.bin @flash_args
+docker run --rm -v "$PWD:/project" -w /project/esp32_firmware espressif/idf@sha256:5b8f58d9d9caa45b689a31a0b6a0cc53b84594e0ba5fdd8d28eeef7d6123242a \
+  bash -c 'idf.py set-target esp32s2 && idf.py build && cd build && esptool.py --chip esp32s2 merge_bin -o ../wifi_survey_esp32s2_merged.bin @flash_args'
 ```
 
 ---
@@ -166,20 +164,19 @@ flowchart TD
 
 ### GitHub Release
 
-1. Bump `fap_version` in `flipper_app/application.fam` to match the tag.
-2. Build both files (steps 1 and 2).
-3. Tag and release:
+1. Check out the exact source to be tagged. Bump both `fap_version` and the web flasher manifest version to match.
+2. Build both files (steps 1 and 2). Record the ESP-IDF image digest, `ufbt` version, exact Flipper SDK version and build environment in the release notes; `ufbt update` alone follows a moving release channel and is not a reproducible SDK pin.
+3. Copy the merged firmware to `docs/firmware/wifi_survey_esp32s2_merged.bin` and verify it matches the release asset. Publish SHA-256 checksums for both assets in the release notes:
 
 ```bash
-git tag v0.1.0
-git push origin v0.1.0
-gh release create v0.1.0 \
-  esp32_firmware/wifi_survey_esp32s2_merged.bin \
-  flipper_app/dist/wifi_survey.fap \
-  --title "v0.1.0" --notes "Built for official Flipper firmware 1.5.x"
+cp esp32_firmware/wifi_survey_esp32s2_merged.bin docs/firmware/
+cmp esp32_firmware/wifi_survey_esp32s2_merged.bin docs/firmware/wifi_survey_esp32s2_merged.bin
+sha256sum esp32_firmware/wifi_survey_esp32s2_merged.bin flipper_app/dist/wifi_survey.fap
 ```
 
-Once the `.bin` is attached to releases, it can be dropped from git. The firmware source stays in the repo.
+4. Commit the matching web firmware and tag that commit. Attach both assets and the checksums to the GitHub Release. Independently rebuild from the tag and compare the hashes before claiming byte-for-byte reproducibility; it has not yet been established for the existing releases.
+
+The firmware files checked in at v0.2 matched that release asset's SHA-256 (`d578c806f16bca22feedcabab6b2704fb17238b77068666b12bf22c9dbdbb255`). This verifies equality, not provenance or reproducibility.
 
 ### Flipper Apps Catalog
 
@@ -199,6 +196,6 @@ Then open a PR to [flipperdevices/flipper-application-catalog](https://github.co
 
 ## Legal and safety
 
-- Passive only: the firmware listens and never transmits attack frames. Keep it that way if you want catalog approval.
+- Active scans send standard probe requests; monitoring is passive. The firmware does not send attack frames.
 - Only survey networks you own or have permission to test.
 - Not affiliated with Flipper Devices. "Flipper Zero" is their trademark.

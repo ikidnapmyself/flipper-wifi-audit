@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-NlIPViALwvNXrUbl8O/kOrXWVcQzqr8tRsN7x5eIDMk=' 'sha256-tvs2qK5C5ftSO8udFphPJBl6BDbGZZN4DBlM+hofR8A='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-src 'none'">
 <title>Set up Flipper Wi-Fi Audit</title>
 <meta name="claude:search" content="Interactive setup checklist for Flipper Wi-Fi Audit: download the Flipper app, flash the ESP32-S2 Wi-Fi devboard in the browser or with esptool, install the app with qFlipper or ufbt, then a smoke test. Progress is saved in the browser. Includes troubleshooting and release notes for maintainers.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-2 -2 14 14' shape-rendering='crispEdges'%3E%3Crect x='-2' y='-2' width='14' height='14' rx='3' fill='%23ff8200'/%3E%3Cpath d='M2 0h6v1H2zM1 1h1v1H1zM8 1h1v1H8zM0 2h1v1H0zM3 2h4v1H3zM9 2h1v1H9zM2 3h1v1H2zM7 3h1v1H7zM1 4h1v1H1zM4 4h2v1H4zM8 4h1v1H8zM3 5h1v1H3zM6 5h1v1H6zM4 7h2v2H4z' fill='%23140a00'/%3E%3C/svg%3E">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@600;700&family=Inter:wght@400;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#ffffff,#100b07);--ink:light-dark(#141210,#f4ede4);--mute:light-dark(#5d554c,#b3a99c);--or:#ff8200;--or2:light-dark(#fff1e2,#24170b);--panel:light-dark(#f6f3ef,#1a130d);--line:light-dark(#e2dcd4,#33281d);--code:light-dark(#141210,#060403);--ok:light-dark(#0f7a3d,#4fd08a)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
@@ -252,7 +252,7 @@ th{font-size:14px;color:var(--mute);font-weight:600}
       <div class="foot-brand">
         <a class="foot-logo" href="index.html"><svg viewBox="0 0 10 10" shape-rendering="crispEdges" aria-hidden="true"><path d="M2 0h6v1H2zM1 1h1v1H1zM8 1h1v1H8zM0 2h1v1H0zM3 2h4v1H3zM9 2h1v1H9zM2 3h1v1H2zM7 3h1v1H7zM1 4h1v1H1zM4 4h2v1H4zM8 4h1v1H8zM3 5h1v1H3zM6 5h1v1H6zM4 7h2v2H4z" fill="currentColor"/></svg>Flipper Wi-Fi Audit</a>
         <p>A free, open-source Wi-Fi toolkit for the Flipper Zero and its Wi-Fi devboard. Signal maps, security grades and attack alarms for your own network.</p>
-        <p class="foot-promise"><b>Listen-only.</b> The firmware never sends deauth, beacon or attack frames.</p>
+        <p class="foot-promise"><b>Active scans.</b> Wi-Fi discovery sends standard probe requests. The firmware does not send deauth, beacon or other attack frames.</p>
       </div>
       <nav class="foot-col" aria-label="Use it"><h2>Use it</h2><a href="index.html">Home</a><a href="setup.html">Setup</a><a href="checkup.html">Checkup</a><a href="heatmap.html">Heatmap</a></nav>
       <nav class="foot-col" aria-label="Project"><h2>Project</h2><a href="https://github.com/ikidnapmyself/flipper-wifi-audit">Source on GitHub</a><a href="https://github.com/ikidnapmyself/flipper-wifi-audit/releases/latest">Latest release</a><a href="https://github.com/ikidnapmyself/flipper-wifi-audit/blob/main/CHANGELOG.md">Changelog</a><a href="https://github.com/ikidnapmyself/flipper-wifi-audit/issues/new">Report a bug or idea</a></nav>
@@ -265,7 +265,8 @@ th{font-size:14px;color:var(--mute);font-weight:600}
   </div>
 </footer>
 
-<script type="module" src="https://unpkg.com/esp-web-tools@10.5.2/dist/web/install-button.js?module"></script>
+<!-- Vendor provenance: esp-web-tools 10.5.2 from https://registry.npmjs.org/esp-web-tools/-/esp-web-tools-10.5.2.tgz; verified SHA-512: i5qsHv1bnrb/9gmKEN7qIaDTMOMy6OctrgFVXStrU2s79erY2Z7IKydveNk0eDhQTarfwyR4eXspOUIF6kYawg==. Apache-2.0 is in vendor/esp-web-tools-10.5.2/LICENSE; candidate transitive license texts are in vendor/esp-web-tools-10.5.2/licenses/. Published dependency ranges do not expose exact resolved transitive versions. -->
+<script type="module" src="vendor/esp-web-tools-10.5.2/dist/web/install-button.js" integrity="sha384-dJtpioB8K6UOxkehuzawNzjwLqw86zfDAmOtfyjUBzX2XqmuAL6lzGb3m/gxPB1u" crossorigin="anonymous"></script>
 <script>
 {
   const REPO = 'https://github.com/ikidnapmyself/flipper-wifi-audit';
@@ -303,9 +304,10 @@ th{font-size:14px;color:var(--mute);font-weight:600}
           btns:[['1','Hold BOOT'],['2','Press and release RESET'],['3','Release BOOT']],
           why:'Both buttons are labelled on the board. Another way: hold BOOT while you plug the cable in, then let go.' },
         { id:'write', t:'Write the firmware',
-          why:'Pick one route. The browser needs nothing installed. The terminal needs esptool from step 1.',
+          why:'Choose the in-browser flasher or the terminal route with esptool from step 1.',
           html:`<div class="web">
             <h3>In the browser</h3>
+            <p class="note">The browser flasher uses the locally hosted esp-web-tools 10.5.2 bundle with an integrity-pinned entry module. Its complete relative module graph is vendored under Apache-2.0; it does not fetch executable code from a third-party host.</p>
             <esp-web-install-button manifest="firmware/manifest.json">
               <button slot="activate" class="flash" type="button">Flash in browser</button>
               <p slot="unsupported" class="nosup">This browser can't talk to USB devices. Use Chrome or Edge on a desktop, or the terminal route.</p>
@@ -317,7 +319,7 @@ th{font-size:14px;color:var(--mute);font-weight:600}
               <li>Wait for <b>Installation complete</b>, about 30 seconds. An error after that point is normal for this chip; go to the next box.</li>
             </ol>
           </div>
-          <details><summary>Or from a terminal with esptool</summary>
+          <details open><summary>Find the port and flash from a terminal</summary>
             <p>Find the board's port. Run it before and after download mode if several devices are plugged in. On Windows, look for a new COM port in Device Manager under Ports.</p>
             ${cmd('ls /dev/cu.usb*     # macOS: look for usbmodem…\nls /dev/ttyACM*     # Linux')}
             <p>Then write the file, from the folder that holds it, with your port:</p>

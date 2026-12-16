@@ -1,8 +1,9 @@
 /*
  * Wi-Fi Survey - ESP32-S2 side (Flipper Zero Wi-Fi Devboard)
  *
- * Passive only: this firmware scans, listens to beacons and reports
- * what it hears. It never transmits deauth, beacon or attack frames.
+ * Survey-only: scans, listens to beacons and reports what it hears.
+ * Active scans send standard 802.11 probe requests; the firmware never
+ * transmits deauth, beacon or other attack frames.
  *
  * Talks to the Flipper over UART0 (GPIO43 TX / GPIO44 RX, 115200 8N1).
  *
@@ -17,6 +18,8 @@
  * Replies (one per line, every line starts with '#', fields split by '|'):
  *   #READY|1
  *   #AP|bssid|ch|rssi|auth|pairwise|group|wps|phy|ssid
+ *       SSID is at most 32 printable ASCII bytes; pipe/control/non-ASCII
+ *       bytes are replaced by '?' to preserve the pipe-delimited wire format.
  *   #SCANEND|count
  *   #RSSI|bssid|avg|min|max|samples          (4 times a second while tracking)
  *   #IE|bssid|ok|rsn|wpa1|mfpc|mfpr|akms|pairwise|group|wps|wps_locked|beacons
@@ -30,6 +33,7 @@
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
+#include <limits.h>
 
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
@@ -40,6 +44,8 @@
 #include "esp_log.h"
 #include "nvs_flash.h"
 #include "driver/uart.h"
+
+#include "protocol.h"
 
 #define LINK_UART      UART_NUM_0
 #define LINK_TX_PIN    43
@@ -73,25 +79,6 @@ static void out(const char *fmt, ...)
 static void mac_to_str(const uint8_t *m, char *s)
 {
     sprintf(s, "%02x:%02x:%02x:%02x:%02x:%02x", m[0], m[1], m[2], m[3], m[4], m[5]);
-}
-
-static bool str_to_mac(const char *s, uint8_t *m)
-{
-    unsigned v[6];
-    if (sscanf(s, "%x:%x:%x:%x:%x:%x", &v[0], &v[1], &v[2], &v[3], &v[4], &v[5]) != 6) return false;
-    for (int i = 0; i < 6; i++) m[i] = (uint8_t)v[i];
-    return true;
-}
-
-/* SSIDs are raw bytes: keep printable ASCII, swap the rest for '?' */
-static void clean_ssid(const uint8_t *in, char *outbuf, size_t cap)
-{
-    size_t j = 0;
-    for (size_t i = 0; in[i] && i < 32 && j + 1 < cap; i++) {
-        char c = (char)in[i];
-        outbuf[j++] = (c >= 0x20 && c < 0x7f && c != '|') ? c : '?';
-    }
-    outbuf[j] = 0;
 }
 
 static const char *auth_name(wifi_auth_mode_t a)
@@ -131,10 +118,11 @@ static const char *cipher_name(wifi_cipher_type_t c)
 
 typedef enum { MODE_IDLE, MODE_TRACK, MODE_INSPECT, MODE_GUARD } listen_mode_t;
 
-static volatile listen_mode_t mode = MODE_IDLE;
+static listen_mode_t mode = MODE_IDLE;
 static uint8_t target[6];
 static portMUX_TYPE stats_mux = portMUX_INITIALIZER_UNLOCKED;
-static int32_t rssi_sum;
+static uint32_t callbacks_active;
+static int64_t rssi_sum;
 static int rssi_n, rssi_min, rssi_max;
 
 typedef struct {
@@ -143,12 +131,17 @@ typedef struct {
 static guard_t guard;
 
 typedef struct {
-    volatile bool done;
+    bool done, parsing;
     bool rsn, wpa1, mfpc, mfpr, wps, wps_locked;
     char akms[64], pairwise[40], group[16];
     int beacons;
 } inspect_t;
 static inspect_t insp;
+
+static int saturated_increment(int value)
+{
+    return value < INT_MAX ? value + 1 : value;
+}
 
 static void list_add(char *list, size_t cap, const char *item)
 {
@@ -234,98 +227,141 @@ static void parse_wps(const uint8_t *p, int len)
 
 static void parse_ies(const uint8_t *p, int len)
 {
-    int i = 0;
-    while (i + 2 <= len) {
-        int id = p[i], l = p[i + 1];
-        const uint8_t *v = p + i + 2;
-        if (i + 2 + l > len) break;
+    size_t offset = 0;
+    uint8_t id;
+    const uint8_t *v;
+    size_t ie_len;
+    while (wifi_survey_next_ie(p, (size_t)len, &offset, &id, &v, &ie_len)) {
+        int l = (int)ie_len;
         if (id == 48) {
             parse_rsn(v, l);
         } else if (id == 221 && l >= 4 && v[0] == 0x00 && v[1] == 0x50 && v[2] == 0xF2) {
             if (v[3] == 1) insp.wpa1 = true;
             else if (v[3] == 4) parse_wps(v + 4, l - 4);
         }
-        i += 2 + l;
     }
 }
 
 static void promisc_cb(void *buf, wifi_promiscuous_pkt_type_t type)
 {
-    if (type != WIFI_PKT_MGMT || mode == MODE_IDLE) return;
+    if (!buf || type != WIFI_PKT_MGMT) return;
+    listen_mode_t packet_mode;
+    uint8_t packet_target[6];
+    portENTER_CRITICAL(&stats_mux);
+    callbacks_active++;
+    packet_mode = mode;
+    memcpy(packet_target, target, sizeof(packet_target));
+    portEXIT_CRITICAL(&stats_mux);
+    if (packet_mode == MODE_IDLE) goto callback_done;
+
     const wifi_promiscuous_pkt_t *pkt = (const wifi_promiscuous_pkt_t *)buf;
     const uint8_t *f = pkt->payload;
-    int len = pkt->rx_ctrl.sig_len - 4; /* drop FCS */
-    if (len < 24) return;
+    size_t len = pkt->rx_ctrl.sig_len;
+    if (len < 4) goto callback_done;
+    len -= 4; /* drop FCS */
+    if (!wifi_survey_mgmt_frame_valid(f, len)) goto callback_done;
     uint8_t subtype = (f[0] >> 4) & 0x0F;
 
-    if (mode == MODE_GUARD) {
+    if (packet_mode == MODE_GUARD) {
         /* addr1 = receiver, addr2 = sender, addr3 = BSSID */
-        bool ours = !memcmp(f + 4, target, 6) || !memcmp(f + 10, target, 6) || !memcmp(f + 16, target, 6);
-        if (!ours) return;
+        bool ours = !memcmp(f + 4, packet_target, 6) ||
+                    !memcmp(f + 10, packet_target, 6) ||
+                    !memcmp(f + 16, packet_target, 6);
+        if (!ours) goto callback_done;
         portENTER_CRITICAL(&stats_mux);
         if (subtype == 8) {
-            guard.beacons++;
+            guard.beacons = saturated_increment(guard.beacons);
         } else if (subtype == 12 || subtype == 10) {
-            if (subtype == 12) guard.deauth++;
-            else guard.disassoc++;
+            if (subtype == 12) guard.deauth = saturated_increment(guard.deauth);
+            else guard.disassoc = saturated_increment(guard.disassoc);
             static const uint8_t bc[6] = { 0xff, 0xff, 0xff, 0xff, 0xff, 0xff };
-            if (!memcmp(f + 4, bc, 6)) guard.bcast++;
-            if (!(f[1] & 0x40)) guard.unprot++;
+            if (!memcmp(f + 4, bc, 6)) guard.bcast = saturated_increment(guard.bcast);
+            if (!(f[1] & 0x40)) guard.unprot = saturated_increment(guard.unprot);
             guard.rssi = pkt->rx_ctrl.rssi;
-            guard.reason = len >= 26 ? (f[24] | (f[25] << 8)) : 0;
+            guard.reason = (int)f[24] | ((int)f[25] << 8);
         }
         portEXIT_CRITICAL(&stats_mux);
-        return;
+        goto callback_done;
     }
 
-    if (len < 36) return;
-    if (subtype != 8 && subtype != 5) return; /* beacon / probe response */
-    if (memcmp(f + 16, target, 6) != 0) return; /* addr3 = BSSID */
+    if (subtype != 8 && subtype != 5) goto callback_done; /* beacon / probe response */
+    if (memcmp(f + 16, packet_target, 6) != 0) goto callback_done; /* addr3 = BSSID */
 
     int rssi = pkt->rx_ctrl.rssi;
-    if (mode == MODE_TRACK) {
+    if (packet_mode == MODE_TRACK) {
         portENTER_CRITICAL(&stats_mux);
-        rssi_sum += rssi;
+        if ((rssi > 0 && rssi_sum <= INT64_MAX - rssi) ||
+            (rssi <= 0 && rssi_sum >= INT64_MIN - rssi)) rssi_sum += rssi;
         if (rssi_n == 0 || rssi < rssi_min) rssi_min = rssi;
         if (rssi_n == 0 || rssi > rssi_max) rssi_max = rssi;
-        rssi_n++;
+        rssi_n = saturated_increment(rssi_n);
         portEXIT_CRITICAL(&stats_mux);
-    } else if (mode == MODE_INSPECT) {
-        insp.beacons++;
-        if (!insp.done && subtype == 8) {
+    } else if (packet_mode == MODE_INSPECT) {
+        bool parse_beacon = false;
+        portENTER_CRITICAL(&stats_mux);
+        insp.beacons = saturated_increment(insp.beacons);
+        if (!insp.done && !insp.parsing && subtype == 8) {
+            insp.parsing = true;
+            parse_beacon = true;
+        }
+        portEXIT_CRITICAL(&stats_mux);
+        if (parse_beacon) {
             parse_ies(f + 36, len - 36);
+            portENTER_CRITICAL(&stats_mux);
+            insp.parsing = false;
             insp.done = true;
+            portEXIT_CRITICAL(&stats_mux);
         }
     }
+
+callback_done:
+    portENTER_CRITICAL(&stats_mux);
+    callbacks_active--;
+    portEXIT_CRITICAL(&stats_mux);
 }
 
 static void listen_stop(void)
 {
+    portENTER_CRITICAL(&stats_mux);
     mode = MODE_IDLE;
+    portEXIT_CRITICAL(&stats_mux);
     esp_wifi_set_promiscuous(false);
+    /* A callback that already captured the old mode must finish before state is reset/read. */
+    for (;;) {
+        portENTER_CRITICAL(&stats_mux);
+        bool callbacks_done = callbacks_active == 0;
+        portEXIT_CRITICAL(&stats_mux);
+        if (callbacks_done) break;
+        vTaskDelay(1);
+    }
 }
 
 static bool listen_start(listen_mode_t m, const uint8_t *bssid, int ch)
 {
     listen_stop();
     if (ch < 1 || ch > 14) return false;
-    memcpy(target, bssid, 6);
     portENTER_CRITICAL(&stats_mux);
+    memcpy(target, bssid, 6);
     rssi_sum = 0;
     rssi_n = 0;
     memset(&guard, 0, sizeof(guard));
-    portEXIT_CRITICAL(&stats_mux);
     memset(&insp, 0, sizeof(insp));
+    portEXIT_CRITICAL(&stats_mux);
 
     wifi_promiscuous_filter_t filt = { .filter_mask = WIFI_PROMIS_FILTER_MASK_MGMT };
-    esp_wifi_set_promiscuous_filter(&filt);
-    esp_wifi_set_promiscuous_rx_cb(promisc_cb);
-    esp_wifi_set_promiscuous(true);
+    if (esp_wifi_set_promiscuous_filter(&filt) != ESP_OK ||
+        esp_wifi_set_promiscuous_rx_cb(promisc_cb) != ESP_OK ||
+        esp_wifi_set_promiscuous(true) != ESP_OK) {
+        listen_stop();
+        return false;
+    }
     if (esp_wifi_set_channel(ch, WIFI_SECOND_CHAN_NONE) != ESP_OK) {
         listen_stop();
         return false;
     }
+    portENTER_CRITICAL(&stats_mux);
     mode = m;
+    portEXIT_CRITICAL(&stats_mux);
     return true;
 }
 
@@ -333,29 +369,49 @@ static void track_task(void *arg)
 {
     char mac[18];
     int tick = 0;
+    listen_mode_t previous_mode = MODE_IDLE;
     for (;;) {
         vTaskDelay(pdMS_TO_TICKS(TRACK_PERIOD_MS));
-        if (mode == MODE_GUARD) {
-            if (++tick < 1000 / TRACK_PERIOD_MS) continue;
+        listen_mode_t current_mode;
+        uint8_t current_target[6];
+        bool emit_guard = false;
+        guard_t g = { 0 };
+        int n = 0, mn = 0, mx = 0;
+        int64_t sum = 0;
+
+        portENTER_CRITICAL(&stats_mux);
+        current_mode = mode;
+        memcpy(current_target, target, sizeof(current_target));
+        if (current_mode != previous_mode) tick = 0;
+        previous_mode = current_mode;
+        if (current_mode == MODE_GUARD) {
+            if (++tick >= 1000 / TRACK_PERIOD_MS) {
+                tick = 0;
+                g = guard;
+                memset(&guard, 0, sizeof(guard));
+                emit_guard = true;
+            }
+        } else if (current_mode == MODE_TRACK) {
             tick = 0;
-            portENTER_CRITICAL(&stats_mux);
-            guard_t g = guard;
-            memset(&guard, 0, sizeof(guard));
-            portEXIT_CRITICAL(&stats_mux);
-            mac_to_str(target, mac);
+            n = rssi_n;
+            mn = rssi_min;
+            mx = rssi_max;
+            sum = rssi_sum;
+            rssi_n = 0;
+            rssi_sum = 0;
+        } else {
+            tick = 0;
+        }
+        portEXIT_CRITICAL(&stats_mux);
+
+        mac_to_str(current_target, mac);
+        if (current_mode == MODE_GUARD) {
+            if (!emit_guard) continue;
             out("#GUARD|%s|%d|%d|%d|%d|%d|%d|%d\n", mac, g.deauth, g.disassoc, g.bcast, g.unprot,
                 g.beacons, g.rssi, g.reason);
             continue;
         }
-        tick = 0;
-        if (mode != MODE_TRACK) continue;
-        portENTER_CRITICAL(&stats_mux);
-        int n = rssi_n, mn = rssi_min, mx = rssi_max;
-        int32_t sum = rssi_sum;
-        rssi_n = 0;
-        rssi_sum = 0;
-        portEXIT_CRITICAL(&stats_mux);
-        mac_to_str(target, mac);
+        if (current_mode != MODE_TRACK) continue;
         if (n) out("#RSSI|%s|%d|%d|%d|%d\n", mac, (int)(sum / n), mn, mx, n);
         else out("#RSSI|%s|0|0|0|0\n", mac);
     }
@@ -368,6 +424,7 @@ static void cmd_scan(void)
     listen_stop();
     wifi_scan_config_t cfg = {
         .show_hidden = true,
+        /* Retain active discovery: ESP-IDF sends standard 802.11 probe requests. */
         .scan_type = WIFI_SCAN_TYPE_ACTIVE,
         .scan_time.active = { .min = 80, .max = 200 },
     };
@@ -390,7 +447,10 @@ static void cmd_scan(void)
     for (int i = 0; i < n; i++) {
         wifi_ap_record_t *r = &recs[i];
         mac_to_str(r->bssid, mac);
-        clean_ssid(r->ssid, ssid, sizeof(ssid));
+        /* ESP-IDF provides a NUL-terminated SSID buffer; never read past 32 octets. */
+        size_t ssid_len = 0;
+        while (ssid_len < 32 && r->ssid[ssid_len]) ssid_len++;
+        wifi_survey_clean_ssid(r->ssid, ssid_len, ssid, sizeof(ssid));
         int p = 0;
         if (r->phy_11b) phy[p++] = 'b';
         if (r->phy_11g) phy[p++] = 'g';
@@ -414,41 +474,60 @@ static void cmd_inspect(const uint8_t *bssid, int ch)
     }
     /* grab the first beacon, then keep counting for a moment to see the beacon rate */
     int waited = 0;
-    while (!insp.done && waited < INSPECT_TIMEOUT_MS) {
+    portENTER_CRITICAL(&stats_mux);
+    bool done = insp.done;
+    portEXIT_CRITICAL(&stats_mux);
+    while (!done && waited < INSPECT_TIMEOUT_MS) {
         vTaskDelay(pdMS_TO_TICKS(50));
         waited += 50;
+        portENTER_CRITICAL(&stats_mux);
+        done = insp.done;
+        portEXIT_CRITICAL(&stats_mux);
     }
-    if (insp.done) vTaskDelay(pdMS_TO_TICKS(500));
+    if (done) vTaskDelay(pdMS_TO_TICKS(500));
     listen_stop();
-    if (!insp.done) {
+    portENTER_CRITICAL(&stats_mux);
+    inspect_t result = insp;
+    portEXIT_CRITICAL(&stats_mux);
+    if (!result.done) {
         out("#IE|%s|nf\n", mac);
         return;
     }
-    out("#IE|%s|ok|%d|%d|%d|%d|%s|%s|%s|%d|%d|%d\n", mac, insp.rsn, insp.wpa1, insp.mfpc, insp.mfpr,
-        insp.akms[0] ? insp.akms : "-", insp.pairwise[0] ? insp.pairwise : "-",
-        insp.group[0] ? insp.group : "-", insp.wps, insp.wps_locked, insp.beacons);
+    out("#IE|%s|ok|%d|%d|%d|%d|%s|%s|%s|%d|%d|%d\n", mac, result.rsn, result.wpa1, result.mfpc, result.mfpr,
+        result.akms[0] ? result.akms : "-", result.pairwise[0] ? result.pairwise : "-",
+        result.group[0] ? result.group : "-", result.wps, result.wps_locked, result.beacons);
 }
 
 static void handle_line(char *line)
 {
-    char arg1[24] = { 0 };
-    int ch = 0;
-    uint8_t bssid[6];
+    wifi_survey_command_t command;
+    if (!wifi_survey_parse_command(line, &command)) {
+        if (line[0]) out("#ERR|unknown command\n");
+        return;
+    }
 
-    if (strcmp(line, "PING") == 0) {
+    switch (command.type) {
+    case WIFI_SURVEY_CMD_PING:
         out("#READY|1\n");
-    } else if (strcmp(line, "SCAN") == 0) {
+        break;
+    case WIFI_SURVEY_CMD_SCAN:
         cmd_scan();
-    } else if (strcmp(line, "STOP") == 0) {
+        break;
+    case WIFI_SURVEY_CMD_STOP:
         listen_stop();
-    } else if (sscanf(line, "TRACK %23s %d", arg1, &ch) == 2 && str_to_mac(arg1, bssid)) {
-        if (!listen_start(MODE_TRACK, bssid, ch)) out("#ERR|bad channel\n");
-    } else if (sscanf(line, "INSPECT %23s %d", arg1, &ch) == 2 && str_to_mac(arg1, bssid)) {
-        cmd_inspect(bssid, ch);
-    } else if (sscanf(line, "GUARD %23s %d", arg1, &ch) == 2 && str_to_mac(arg1, bssid)) {
-        if (!listen_start(MODE_GUARD, bssid, ch)) out("#ERR|bad channel\n");
-    } else if (line[0]) {
+        break;
+    case WIFI_SURVEY_CMD_TRACK:
+        if (!listen_start(MODE_TRACK, command.bssid, command.channel)) out("#ERR|bad channel\n");
+        break;
+    case WIFI_SURVEY_CMD_INSPECT:
+        cmd_inspect(command.bssid, command.channel);
+        break;
+    case WIFI_SURVEY_CMD_GUARD:
+        if (!listen_start(MODE_GUARD, command.bssid, command.channel)) out("#ERR|bad channel\n");
+        break;
+    default:
         out("#ERR|unknown command\n");
+        break;
     }
 }
 
@@ -488,16 +567,31 @@ void app_main(void)
 
     char line[64];
     int len = 0;
+    bool discard_line = false;
+    bool after_cr = false;
     uint8_t c;
     for (;;) {
         if (uart_read_bytes(LINK_UART, &c, 1, pdMS_TO_TICKS(100)) != 1) continue;
-        if (c == '\r') continue;
         if (c == '\n') {
-            line[len] = 0;
-            handle_line(line);
+            if (discard_line) {
+                out("#ERR|invalid command\n");
+            } else {
+                line[len] = 0;
+                handle_line(line);
+            }
             len = 0;
+            discard_line = false;
+            after_cr = false;
+        } else if (discard_line) {
+            continue;
+        } else if (c == '\r' && !after_cr) {
+            after_cr = true;
+        } else if (after_cr || c == 0) {
+            discard_line = true;
         } else if (len < (int)sizeof(line) - 1) {
             line[len++] = (char)c;
+        } else {
+            discard_line = true;
         }
     }
 }

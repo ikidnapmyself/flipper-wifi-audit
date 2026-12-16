@@ -6,7 +6,8 @@
  *  3. Placement report: which spots are good, weak or dead
  *  4. Security check: reads your router's beacon and grades its settings
  *
- * Everything is passive. Reports are saved to SD:
+ * Wi-Fi scans are active; monitoring and beacon analysis are passive. The app
+ * does not transmit attack frames. Reports are saved to SD:
  *   /ext/apps_data/wifi_survey/report.txt and spots.csv
  */
 #include <furi.h>
@@ -23,21 +24,25 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "csv_encoding.h"
+#include "wifi_survey_input.h"
+
 #define TAG "WifiSurvey"
 
 #define MAX_APS 48
 #define MAX_SPOTS 24
 #define HIST_LEN 100
-#define LINE_MAX 200
+#define LINE_MAX WIFI_SURVEY_UART_LINE_CAPACITY
 
 #define MINE_PATH APP_DATA_PATH("mine.txt")
 #define REPORT_PATH APP_DATA_PATH("report.txt")
 #define SPOTS_PATH APP_DATA_PATH("spots.csv")
 #define SPOTS_BEFORE_PATH APP_DATA_PATH("spots_before.csv")
-#define DEAUTH_PATH APP_DATA_PATH("deauth_log.csv")
-#define TWIN_LOG_PATH APP_DATA_PATH("twin_log.csv")
+#define DEAUTH_PATH APP_DATA_PATH("deauth_log_v2.csv")
+#define TWIN_LOG_PATH APP_DATA_PATH("twin_log_v2.csv")
 #define TWIN_TRUST_PATH APP_DATA_PATH("twin_trust.txt")
 #define SCAN_PATH APP_DATA_PATH("scan.csv")
+#define CSV_FORMAT_MARKER "#wifi-survey-csv=percent-v1"
 #define MAX_WATCH 16
 #define MAX_TWINS 16
 
@@ -130,8 +135,8 @@ typedef struct {
 } TwinModel;
 
 typedef struct {
-    uint16_t load[14]; /* index = channel */
-    uint8_t count[14];
+    uint16_t load[15]; /* index = channel */
+    uint8_t count[15];
     uint16_t mine_mask;
     uint8_t mine_ch;
     uint8_t best;
@@ -204,6 +209,7 @@ typedef struct {
 
     FuriHalSerialHandle* serial;
     FuriStreamBuffer* rx_stream;
+    WifiSurveyRxGuard rx_guard;
     FuriThread* worker;
     FuriMutex* lock;
 
@@ -288,16 +294,38 @@ static int find_ap(App* app, const char* bssid) {
 /* ===================== "my networks" storage ===================== */
 
 static bool is_saved_mine(App* app, const char* bssid) {
+    if(!wifi_survey_is_valid_bssid(bssid)) return false;
     bool found = false;
     File* f = storage_file_alloc(app->storage);
     if(storage_file_open(f, MINE_PATH, FSAM_READ, FSOM_OPEN_EXISTING)) {
-        char buf[19];
-        while(storage_file_read(f, buf, 18) == 18) {
-            buf[17] = 0;
-            if(strncmp(buf, bssid, 17) == 0) {
-                found = true;
-                break;
+        size_t bytes = storage_file_size(f);
+        if(bytes > MAX_APS * 18) bytes = MAX_APS * 18;
+        char chunk[18];
+        char record[18];
+        size_t len = 0;
+        while(bytes && !found) {
+            size_t chunk_len = bytes < sizeof(chunk) ? bytes : sizeof(chunk);
+            size_t got = storage_file_read(f, chunk, chunk_len);
+            if(!got) break;
+            bytes -= got;
+            for(size_t i = 0; i < got; i++) {
+                char c = chunk[i];
+                if(c == '\n') {
+                    if(len == 17) {
+                        record[17] = '\0';
+                        if(wifi_survey_is_valid_bssid(record) && strcmp(record, bssid) == 0) {
+                            found = true;
+                            break;
+                        }
+                    }
+                    len = 0;
+                } else if(len < 17) {
+                    record[len++] = c;
+                } else {
+                    len = 18;
+                }
             }
+            if(got < chunk_len) break;
         }
     }
     storage_file_close(f);
@@ -309,7 +337,7 @@ static void save_mine(App* app) {
     File* f = storage_file_alloc(app->storage);
     if(storage_file_open(f, MINE_PATH, FSAM_WRITE, FSOM_CREATE_ALWAYS)) {
         for(int i = 0; i < app->ap_count; i++) {
-            if(!app->aps[i].mine) continue;
+            if(!app->aps[i].mine || !wifi_survey_is_valid_bssid(app->aps[i].bssid)) continue;
             storage_file_write(f, app->aps[i].bssid, 17);
             storage_file_write(f, "\n", 1);
         }
@@ -327,40 +355,85 @@ static void save_text(App* app, const char* path, const char* text) {
     storage_file_free(f);
 }
 
+static bool csv_file_has_marker(App* app, const char* path) {
+    File* f = storage_file_alloc(app->storage);
+    bool marked = false;
+    if(storage_file_open(f, path, FSAM_READ, FSOM_OPEN_EXISTING)) {
+        char marker[sizeof(CSV_FORMAT_MARKER) - 1];
+        char newline;
+        size_t marker_len = sizeof(marker);
+        marked = storage_file_read(f, marker, marker_len) == marker_len &&
+                 memcmp(marker, CSV_FORMAT_MARKER, marker_len) == 0 &&
+                 storage_file_read(f, &newline, 1) == 1 && newline == '\n';
+    }
+    storage_file_close(f);
+    storage_file_free(f);
+    return marked;
+}
+
 /* ===================== UART receive ===================== */
 
 static void rx_callback(FuriHalSerialHandle* handle, FuriHalSerialRxEvent event, void* ctx) {
     App* app = ctx;
     if(event & FuriHalSerialRxEventData) {
         uint8_t b = furi_hal_serial_async_rx(handle);
-        furi_stream_buffer_send(app->rx_stream, &b, 1, 0);
-        furi_thread_flags_set(furi_thread_get_id(app->worker), WorkerEvtRx);
+        uint8_t out[2];
+        size_t len = wifi_survey_rx_guard(
+            &app->rx_guard, b, furi_stream_buffer_spaces_available(app->rx_stream), out);
+        if(len) {
+            furi_stream_buffer_send(app->rx_stream, out, len, 0);
+            furi_thread_flags_set(furi_thread_get_id(app->worker), WorkerEvtRx);
+        }
     }
 }
 
 static void handle_ap_line(App* app, char** f, int n) {
     /* #AP|bssid|ch|rssi|auth|pairwise|group|wps|phy|ssid */
-    if(n < 10 || app->scan_tmp_count >= MAX_APS) return;
+    int channel, rssi, wps;
+    if(n != 10 || app->scan_tmp_count >= MAX_APS || !wifi_survey_is_valid_bssid(f[1]) ||
+       !wifi_survey_parse_int_field(f[2], 1, 14, &channel) ||
+       !wifi_survey_parse_int_field(f[3], -127, 0, &rssi) ||
+       !wifi_survey_parse_int_field(f[7], 0, 1, &wps)) {
+        return;
+    }
+    if(!wifi_survey_is_printable_text(f[4], sizeof(((ApInfo*)0)->auth) - 1) ||
+       !wifi_survey_is_printable_text(f[5], sizeof(((ApInfo*)0)->pairwise) - 1) ||
+       !wifi_survey_is_printable_text(f[6], sizeof(((ApInfo*)0)->group) - 1) ||
+       !wifi_survey_is_printable_text(f[8], 4) ||
+       !wifi_survey_is_printable_text(f[9], sizeof(((ApInfo*)0)->ssid) - 1)) {
+        return;
+    }
+    for(size_t i = 0; f[8][i]; i++)
+        if(f[8][i] != 'b' && f[8][i] != 'g' && f[8][i] != 'n' && f[8][i] != 'x') return;
     ApInfo* ap = &app->scan_tmp[app->scan_tmp_count++];
     memset(ap, 0, sizeof(*ap));
     copy_str(ap->bssid, f[1], sizeof(ap->bssid));
-    ap->ch = atoi(f[2]);
-    ap->rssi = atoi(f[3]);
+    ap->ch = (uint8_t)channel;
+    ap->rssi = (int8_t)rssi;
     copy_str(ap->auth, f[4], sizeof(ap->auth));
     copy_str(ap->pairwise, f[5], sizeof(ap->pairwise));
     copy_str(ap->group, f[6], sizeof(ap->group));
-    ap->wps = atoi(f[7]) != 0;
+    ap->wps = wps != 0;
     copy_str(ap->phy, f[8], sizeof(ap->phy));
     copy_str(ap->ssid, f[9], sizeof(ap->ssid));
 }
 
-/* Latest scan for the web checkup page. SSIDs may hold commas, so the SSID goes last. */
+/* Marked percent-v1: text cells stay safe for the web pages' comma-split parser. */
 static void save_scan_csv(App* app) {
-    FuriString* csv = furi_string_alloc_set_str("bssid,ch,rssi,auth,wps,mine,ssid\n");
+    FuriString* csv =
+        furi_string_alloc_set_str(CSV_FORMAT_MARKER "\nbssid,ch,rssi,auth,wps,mine,ssid\n");
     for(int i = 0; i < app->ap_count; i++) {
         const ApInfo* ap = &app->aps[i];
+        char bssid[WIFI_CSV_ENCODED_CAP(sizeof(ap->bssid))];
+        char auth[WIFI_CSV_ENCODED_CAP(sizeof(ap->auth))];
+        char ssid[WIFI_CSV_ENCODED_CAP(sizeof(ap->ssid))];
+        if(!wifi_csv_encode_text(ap->bssid, bssid, sizeof(bssid)) ||
+           !wifi_csv_encode_text(ap->auth, auth, sizeof(auth)) ||
+           !wifi_csv_encode_text(ap->ssid, ssid, sizeof(ssid))) {
+            continue;
+        }
         furi_string_cat_printf(
-            csv, "%s,%d,%d,%s,%d,%d,%s\n", ap->bssid, ap->ch, ap->rssi, ap->auth, ap->wps, ap->mine, ap->ssid);
+            csv, "%s,%d,%d,%s,%d,%d,%s\n", bssid, ap->ch, ap->rssi, auth, ap->wps, ap->mine, ssid);
     }
     save_text(app, SCAN_PATH, furi_string_get_cstr(csv));
     furi_string_free(csv);
@@ -398,30 +471,60 @@ static void handle_scan_end(App* app) {
     save_scan_csv(app);
 }
 
-static void handle_ie_line(App* app, char** f, int n) {
+static bool handle_ie_line(App* app, char** f, int n) {
     /* #IE|bssid|ok|rsn|wpa1|mfpc|mfpr|akms|pairwise|group|wps|wps_locked|beacons */
-    if(n < 3) return;
+    if((n != 3 && n != 13) || !wifi_survey_is_valid_bssid(f[1])) return false;
     int i = find_ap(app, f[1]);
-    if(i < 0) return;
+    if(i < 0) return false;
     ApInfo* ap = &app->aps[i];
+    if(strcmp(f[2], "nf") == 0 && n == 3) {
+        ap->inspected = true;
+        ap->ie_found = false;
+        return true;
+    }
+    int rsn, wpa1, mfpc, mfpr, wps, wps_locked, beacons;
+    if(strcmp(f[2], "ok") != 0 || n != 13 ||
+       !wifi_survey_parse_int_field(f[3], 0, 1, &rsn) ||
+       !wifi_survey_parse_int_field(f[4], 0, 1, &wpa1) ||
+       !wifi_survey_parse_int_field(f[5], 0, 1, &mfpc) ||
+       !wifi_survey_parse_int_field(f[6], 0, 1, &mfpr) ||
+       !wifi_survey_parse_int_field(f[10], 0, 1, &wps) ||
+       !wifi_survey_parse_int_field(f[11], 0, 1, &wps_locked) ||
+       !wifi_survey_parse_int_field(f[12], 0, 65535, &beacons) ||
+       !wifi_survey_is_printable_text(f[7], WIFI_SURVEY_UART_LINE_CAPACITY) ||
+       !wifi_survey_is_printable_text(f[8], WIFI_SURVEY_UART_LINE_CAPACITY) ||
+       !wifi_survey_is_printable_text(f[9], WIFI_SURVEY_UART_LINE_CAPACITY)) {
+        return false;
+    }
+    UNUSED(beacons);
     ap->inspected = true;
-    ap->ie_found = (strcmp(f[2], "ok") == 0) && n >= 12;
-    if(!ap->ie_found) return;
-    ap->rsn = atoi(f[3]);
-    ap->wpa1 = atoi(f[4]);
-    ap->mfpc = atoi(f[5]);
-    ap->mfpr = atoi(f[6]);
+    ap->ie_found = true;
+    ap->rsn = rsn;
+    ap->wpa1 = wpa1;
+    ap->mfpc = mfpc;
+    ap->mfpr = mfpr;
     copy_str(ap->akms, f[7], sizeof(ap->akms));
     copy_str(ap->ie_pairwise, f[8], sizeof(ap->ie_pairwise));
     copy_str(ap->ie_group, f[9], sizeof(ap->ie_group));
-    ap->ie_wps = atoi(f[10]);
-    ap->wps_locked = atoi(f[11]);
+    ap->ie_wps = wps;
+    ap->wps_locked = wps_locked;
+    return true;
 }
 
 static void handle_rssi_line(App* app, char** f, int n) {
     /* #RSSI|bssid|avg|min|max|samples */
-    if(n < 6) return;
-    int avg = atoi(f[2]);
+    int avg, min, max, samples;
+    if(n != 6 || !wifi_survey_is_valid_bssid(f[1]) ||
+       !wifi_survey_parse_int_field(f[2], -127, 0, &avg) ||
+       !wifi_survey_parse_int_field(f[3], -127, 0, &min) ||
+       !wifi_survey_parse_int_field(f[4], -127, 0, &max) ||
+       !wifi_survey_parse_int_field(f[5], 0, 65535, &samples)) {
+        return;
+    }
+    if((samples == 0 && (avg != 0 || min != 0 || max != 0)) ||
+       (samples > 0 && (min > avg || avg > max))) {
+        return;
+    }
     with_view_model(
         app->meter,
         MeterModel * m,
@@ -443,11 +546,26 @@ static void handle_rssi_line(App* app, char** f, int n) {
 }
 
 static void log_attack(App* app, const GuardModel* g, int unprot, int reason) {
+    char ssid[WIFI_CSV_ENCODED_CAP(sizeof(g->ssid))];
+    char bssid[WIFI_CSV_ENCODED_CAP(sizeof(g->bssid))];
+    if(!wifi_csv_encode_text(g->ssid, ssid, sizeof(ssid)) ||
+       !wifi_csv_encode_text(g->bssid, bssid, sizeof(bssid))) {
+        return;
+    }
+    bool marked = csv_file_has_marker(app, DEAUTH_PATH);
     File* f = storage_file_alloc(app->storage);
     if(storage_file_open(f, DEAUTH_PATH, FSAM_WRITE, FSOM_OPEN_APPEND)) {
-        char line[160];
-        if(storage_file_size(f) == 0) {
+        size_t size = storage_file_size(f);
+        if(size && !marked) {
+            storage_file_close(f);
+            storage_file_free(f);
+            return;
+        }
+        char line[256];
+        if(size == 0) {
+            const char* marker = CSV_FORMAT_MARKER "\n";
             const char* head = "time,ssid,bssid,ch,frames_per_s,unprotected,src_rssi,reason\n";
+            storage_file_write(f, marker, strlen(marker));
             storage_file_write(f, head, strlen(head));
         }
         DateTime dt;
@@ -462,14 +580,14 @@ static void log_attack(App* app, const GuardModel* g, int unprot, int reason) {
             dt.hour,
             dt.minute,
             dt.second,
-            g->ssid,
-            g->bssid,
+            ssid,
+            bssid,
             g->ch,
             g->now,
             unprot,
             g->rssi,
             reason);
-        if(n > 0) storage_file_write(f, line, (size_t)n < sizeof(line) ? (size_t)n : sizeof(line) - 1);
+        if(n > 0 && (size_t)n < sizeof(line)) storage_file_write(f, line, (size_t)n);
     }
     storage_file_close(f);
     storage_file_free(f);
@@ -477,10 +595,19 @@ static void log_attack(App* app, const GuardModel* g, int unprot, int reason) {
 
 static void handle_guard_line(App* app, char** f, int n) {
     /* #GUARD|bssid|deauth|disassoc|bcast|unprot|beacons|rssi|reason */
-    if(n < 9) return;
-    int frames = atoi(f[2]) + atoi(f[3]);
-    int unprot = atoi(f[5]);
-    int reason = atoi(f[8]);
+    int deauth, disassoc, bcast, unprot, beacons, rssi, reason;
+    if(n != 9 || !wifi_survey_is_valid_bssid(f[1]) ||
+       !wifi_survey_parse_int_field(f[2], 0, 32767, &deauth) ||
+       !wifi_survey_parse_int_field(f[3], 0, 32767, &disassoc) ||
+       !wifi_survey_parse_int_field(f[4], 0, 65534, &bcast) ||
+       !wifi_survey_parse_int_field(f[5], 0, 65534, &unprot) ||
+       !wifi_survey_parse_int_field(f[6], 0, 65535, &beacons) ||
+       !wifi_survey_parse_int_field(f[7], -127, 0, &rssi) ||
+       !wifi_survey_parse_int_field(f[8], 0, 65535, &reason)) {
+        return;
+    }
+    int frames = deauth + disassoc;
+    if(bcast > frames || unprot > frames) return;
     bool onset = false;
     GuardModel snap = {0};
     with_view_model(
@@ -502,8 +629,8 @@ static void handle_guard_line(App* app, char** f, int n) {
                 if(frames > m->peak) m->peak = frames;
                 m->total += frames;
                 m->seconds++;
-                m->beacons = atoi(f[6]);
-                if(frames) m->rssi = atoi(f[7]);
+                m->beacons = beacons;
+                if(frames) m->rssi = rssi;
                 if(frames >= ATTACK_PER_SEC || last10 >= ATTACK_PER_10S) {
                     onset = m->attack_left == 0;
                     if(onset) m->alerts++;
@@ -527,20 +654,28 @@ static void handle_line(App* app, char* line) {
     char* f[14];
     int n = split_fields(hash, f, 14);
     CustomEvent ev = 0;
+    int scan_count = 0;
+    int ready = 0;
 
     furi_mutex_acquire(app->lock, FuriWaitForever);
     if(strcmp(f[0], "#AP") == 0) {
         handle_ap_line(app, f, n);
-    } else if(strcmp(f[0], "#SCANEND") == 0 && app->twin_pending) {
-        app->twin_pending = false;
-        ev = EvTwinScan; /* results stay in scan_tmp for twin_check */
-    } else if(strcmp(f[0], "#SCANEND") == 0) {
-        handle_scan_end(app);
-        ev = EvScanDone;
+    } else if(strcmp(f[0], "#SCANEND") == 0 && n == 2 &&
+              wifi_survey_parse_int_field(f[1], 0, MAX_APS, &scan_count)) {
+        UNUSED(scan_count);
+        if(app->twin_pending) {
+            app->twin_pending = false;
+            ev = EvTwinScan; /* results stay in scan_tmp for twin_check */
+        } else {
+            handle_scan_end(app);
+            ev = EvScanDone;
+        }
     } else if(strcmp(f[0], "#IE") == 0) {
         handle_ie_line(app, f, n);
-        ev = EvInspectDone;
-    } else if(strcmp(f[0], "#READY") == 0) {
+        ev = EvInspectDone; /* any reply advances the queue, or the check stalls */
+    } else if(strcmp(f[0], "#READY") == 0 && n == 2 &&
+              wifi_survey_parse_int_field(f[1], 1, 1, &ready)) {
+        UNUSED(ready);
         app->board_seen = true;
         ev = EvReady;
     }
@@ -553,26 +688,18 @@ static void handle_line(App* app, char* line) {
 
 static int32_t worker_thread(void* ctx) {
     App* app = ctx;
-    char line[LINE_MAX];
-    size_t len = 0;
+    WifiSurveyLineBuffer line = {0};
     for(;;) {
-        uint32_t evt =
-            furi_thread_flags_wait(WorkerEvtStop | WorkerEvtRx, FuriFlagWaitAny, FuriWaitForever);
+        uint32_t evt = furi_thread_flags_wait(
+            WorkerEvtStop | WorkerEvtRx, FuriFlagWaitAny, FuriWaitForever);
         if(evt & FuriFlagError) continue;
         if(evt & WorkerEvtStop) break;
         uint8_t buf[64];
         size_t got;
         while((got = furi_stream_buffer_receive(app->rx_stream, buf, sizeof(buf), 0)) > 0) {
             for(size_t i = 0; i < got; i++) {
-                char c = buf[i];
-                if(c == '\r') continue;
-                if(c == '\n') {
-                    line[len] = 0;
-                    if(len) handle_line(app, line);
-                    len = 0;
-                } else if(len < LINE_MAX - 1) {
-                    line[len++] = c;
-                }
+                if(wifi_survey_line_feed(&line, buf[i]) == WifiSurveyLineComplete)
+                    handle_line(app, line.text);
             }
         }
     }
@@ -832,17 +959,42 @@ static void placement_report(App* app, FuriString* s) {
 }
 
 static void save_spots(App* app, const char* path, const Spot* spots, int count) {
-    FuriString* csv = furi_string_alloc_set_str("spot,ssid,avg_dbm,min_dbm,max_dbm\n");
+    FuriString* csv =
+        furi_string_alloc_set_str(CSV_FORMAT_MARKER "\nspot,ssid,avg_dbm,min_dbm,max_dbm\n");
     for(int i = 0; i < count; i++) {
         const Spot* sp = &spots[i];
-        furi_string_cat_printf(csv, "%s,%s,%d,%d,%d\n", sp->name, sp->ssid, sp->avg, sp->min, sp->max);
+        char name[WIFI_CSV_ENCODED_CAP(sizeof(sp->name))];
+        char ssid[WIFI_CSV_ENCODED_CAP(sizeof(sp->ssid))];
+        if(!wifi_csv_encode_text(sp->name, name, sizeof(name)) ||
+           !wifi_csv_encode_text(sp->ssid, ssid, sizeof(ssid))) {
+            continue;
+        }
+        furi_string_cat_printf(csv, "%s,%s,%d,%d,%d\n", name, ssid, sp->avg, sp->min, sp->max);
     }
     save_text(app, path, furi_string_get_cstr(csv));
     furi_string_free(csv);
 }
 
-/* name,ssid,avg,min,max. The SSID may hold commas, so split numbers from the right. */
-static bool parse_spot(char* line, Spot* sp) {
+static bool parse_spot_number(const char* text, int* value) {
+    if(!text || !text[0] || !value) return false;
+    bool negative = text[0] == '-';
+    size_t i = negative ? 1 : 0;
+    if(!text[i]) return false;
+    int number = 0;
+    for(; text[i]; i++) {
+        if(text[i] < '0' || text[i] > '9') return false;
+        int digit = text[i] - '0';
+        if(number > 127 / 10 || number * 10 + digit > 127) return false;
+        number = number * 10 + digit;
+    }
+    if(negative) number = -number;
+    if(number < -127 || number > 0) return false;
+    *value = number;
+    return true;
+}
+
+/* name,ssid,avg,min,max; decode only files explicitly marked percent-v1. */
+static bool parse_spot(char* line, Spot* sp, bool encoded) {
     char* c1 = strchr(line, ',');
     if(!c1) return false;
     char* c[3];
@@ -852,32 +1004,91 @@ static bool parse_spot(char* line, Spot* sp) {
         *c[k] = '\0';
     }
     *c1 = '\0';
+    int avg, min, max;
+    if(!parse_spot_number(c[0] + 1, &avg) || !parse_spot_number(c[1] + 1, &min) ||
+       !parse_spot_number(c[2] + 1, &max) || avg == 0 || min > avg || avg > max) {
+        return false;
+    }
+    char name[sizeof(sp->name)];
+    char ssid[sizeof(sp->ssid)];
+    if(encoded) {
+        if(!wifi_csv_decode_text(line, name, sizeof(name)) ||
+           !wifi_csv_decode_text(c1 + 1, ssid, sizeof(ssid)) ||
+           !wifi_survey_is_safe_text(name, sizeof(name) - 1) ||
+           !wifi_survey_is_safe_text(ssid, sizeof(ssid) - 1)) {
+            return false;
+        }
+    } else {
+        if(!wifi_survey_is_safe_text(line, sizeof(name) - 1) ||
+           !wifi_survey_is_safe_text(c1 + 1, sizeof(ssid) - 1)) {
+            return false;
+        }
+        copy_str(name, line, sizeof(name));
+        copy_str(ssid, c1 + 1, sizeof(ssid));
+    }
     memset(sp, 0, sizeof(*sp));
-    copy_str(sp->name, line, sizeof(sp->name));
-    copy_str(sp->ssid, c1 + 1, sizeof(sp->ssid));
-    sp->avg = atoi(c[0] + 1);
-    sp->min = atoi(c[1] + 1);
-    sp->max = atoi(c[2] + 1);
-    return sp->avg != 0; /* also skips the header row */
+    copy_str(sp->name, name, sizeof(sp->name));
+    copy_str(sp->ssid, ssid, sizeof(sp->ssid));
+    sp->avg = (int8_t)avg;
+    sp->min = (int8_t)min;
+    sp->max = (int8_t)max;
+    return true;
 }
 
 static uint8_t load_spots(App* app, const char* path, Spot* out) {
     uint8_t n = 0;
     File* f = storage_file_alloc(app->storage);
     if(storage_file_open(f, path, FSAM_READ, FSOM_OPEN_EXISTING)) {
-        char line[96];
+        char line[192];
         size_t len = 0;
         char ch;
         bool more = true;
-        while(more && n < MAX_SPOTS) {
-            more = storage_file_read(f, &ch, 1) == 1;
-            if(!more || ch == '\n') {
-                line[len] = '\0';
-                if(len && parse_spot(line, &out[n])) n++;
+        bool first_line = true;
+        bool encoded = false;
+        bool dropping = false;
+        size_t bytes_left = storage_file_size(f);
+        bool file_exceeds_limit = bytes_left > MAX_SPOTS * sizeof(line);
+        if(file_exceeds_limit) bytes_left = MAX_SPOTS * sizeof(line);
+        while(more && bytes_left && n < MAX_SPOTS) {
+            if(storage_file_read(f, &ch, 1) != 1) {
+                more = false;
+                dropping = true;
                 len = 0;
-            } else if(ch != '\r' && len < sizeof(line) - 1) {
-                line[len++] = ch;
+                break;
             }
+            bytes_left--;
+            if(ch == '\n') {
+                if(!dropping) {
+                    line[len] = '\0';
+                    if(first_line) {
+                        first_line = false;
+                        if(strcmp(line, CSV_FORMAT_MARKER) == 0) {
+                            encoded = true;
+                            len = 0;
+                            continue;
+                        }
+                    }
+                    if(len && parse_spot(line, &out[n], encoded)) n++;
+                }
+                len = 0;
+                dropping = false;
+            } else if(ch != '\r' && len < sizeof(line) - 1) {
+                if(!dropping) line[len++] = ch;
+            } else if(ch != '\r') {
+                dropping = true;
+                len = 0;
+            }
+        }
+        if(!file_exceeds_limit && !dropping && len && n < MAX_SPOTS) {
+            line[len] = '\0';
+            if(first_line) {
+                first_line = false;
+                if(strcmp(line, CSV_FORMAT_MARKER) == 0) {
+                    encoded = true;
+                    len = 0;
+                }
+            }
+            if(len && parse_spot(line, &out[n], encoded)) n++;
         }
     }
     storage_file_close(f);
@@ -1278,10 +1489,33 @@ static void twin_load_trust(App* app) {
     app->trust_count = 0;
     File* f = storage_file_alloc(app->storage);
     if(storage_file_open(f, TWIN_TRUST_PATH, FSAM_READ, FSOM_OPEN_EXISTING)) {
-        char buf[18];
-        while(app->trust_count < MAX_TWINS && storage_file_read(f, buf, 18) == 18) {
-            buf[17] = 0;
-            copy_str(app->twin_trust[app->trust_count++], buf, 18);
+        size_t bytes = storage_file_size(f);
+        if(bytes > MAX_TWINS * 18) bytes = MAX_TWINS * 18;
+        char chunk[18];
+        char record[18];
+        size_t len = 0;
+        while(bytes && app->trust_count < MAX_TWINS) {
+            size_t chunk_len = bytes < sizeof(chunk) ? bytes : sizeof(chunk);
+            size_t got = storage_file_read(f, chunk, chunk_len);
+            if(!got) break;
+            bytes -= got;
+            for(size_t i = 0; i < got; i++) {
+                char c = chunk[i];
+                if(c == '\n') {
+                    if(len == 17) {
+                        record[17] = '\0';
+                        if(wifi_survey_is_valid_bssid(record) && app->trust_count < MAX_TWINS) {
+                            copy_str(app->twin_trust[app->trust_count++], record, 18);
+                        }
+                    }
+                    len = 0;
+                } else if(len < 17) {
+                    record[len++] = c;
+                } else {
+                    len = 18;
+                }
+            }
+            if(got < chunk_len) break;
         }
     }
     storage_file_close(f);
@@ -1289,7 +1523,10 @@ static void twin_load_trust(App* app) {
 }
 
 static void twin_trust_add(App* app, const char* bssid) {
-    if(in_list(app->twin_trust, app->trust_count, bssid) || app->trust_count >= MAX_TWINS) return;
+    if(!wifi_survey_is_valid_bssid(bssid) || in_list(app->twin_trust, app->trust_count, bssid) ||
+       app->trust_count >= MAX_TWINS) {
+        return;
+    }
     copy_str(app->twin_trust[app->trust_count++], bssid, 18);
     File* f = storage_file_alloc(app->storage);
     if(storage_file_open(f, TWIN_TRUST_PATH, FSAM_WRITE, FSOM_OPEN_APPEND)) {
@@ -1316,15 +1553,34 @@ static const char* twin_kind_name(TwinKind k) {
 }
 
 static void twin_log(App* app, const TwinModel* t) {
+    char ssid[WIFI_CSV_ENCODED_CAP(sizeof(t->ssid))];
+    char kind[WIFI_CSV_ENCODED_CAP(sizeof("other security"))];
+    char bssid[WIFI_CSV_ENCODED_CAP(sizeof(t->bssid))];
+    char auth[WIFI_CSV_ENCODED_CAP(sizeof(t->auth))];
+    if(!wifi_csv_encode_text(t->ssid, ssid, sizeof(ssid)) ||
+       !wifi_csv_encode_text(twin_kind_name(t->kind), kind, sizeof(kind)) ||
+       !wifi_csv_encode_text(t->bssid, bssid, sizeof(bssid)) ||
+       !wifi_csv_encode_text(t->auth, auth, sizeof(auth))) {
+        return;
+    }
+    bool marked = csv_file_has_marker(app, TWIN_LOG_PATH);
     File* f = storage_file_alloc(app->storage);
     if(storage_file_open(f, TWIN_LOG_PATH, FSAM_WRITE, FSOM_OPEN_APPEND)) {
-        if(storage_file_size(f) == 0) {
+        size_t size = storage_file_size(f);
+        if(size && !marked) {
+            storage_file_close(f);
+            storage_file_free(f);
+            return;
+        }
+        if(size == 0) {
+            const char* marker = CSV_FORMAT_MARKER "\n";
             const char* head = "time,ssid,kind,bssid,ch,rssi,auth\n";
+            storage_file_write(f, marker, strlen(marker));
             storage_file_write(f, head, strlen(head));
         }
         DateTime dt;
         furi_hal_rtc_get_datetime(&dt);
-        char line[128];
+        char line[320];
         int n = snprintf(
             line,
             sizeof(line),
@@ -1335,13 +1591,13 @@ static void twin_log(App* app, const TwinModel* t) {
             dt.hour,
             dt.minute,
             dt.second,
-            t->ssid,
-            twin_kind_name(t->kind),
-            t->bssid,
+            ssid,
+            kind,
+            bssid,
             t->ch,
             t->rssi,
-            t->auth);
-        if(n > 0) storage_file_write(f, line, (size_t)n < sizeof(line) ? (size_t)n : sizeof(line) - 1);
+            auth);
+        if(n > 0 && (size_t)n < sizeof(line)) storage_file_write(f, line, (size_t)n);
     }
     storage_file_close(f);
     storage_file_free(f);
@@ -1919,15 +2175,6 @@ int32_t wifi_survey_app(void* p) {
         app->otg_enabled_by_us = furi_hal_power_enable_otg();
     }
 
-    app->rx_stream = furi_stream_buffer_alloc(2048, 1);
-    app->worker = furi_thread_alloc_ex("WifiSurveyRx", 2048, worker_thread, app);
-    furi_thread_start(app->worker);
-
-    app->serial = furi_hal_serial_control_acquire(FuriHalSerialIdUsart);
-    furi_check(app->serial);
-    furi_hal_serial_init(app->serial, 115200);
-    furi_hal_serial_async_rx_start(app->serial, rx_callback, app, false);
-
     /* GUI */
     app->gui = furi_record_open(RECORD_GUI);
     app->vd = view_dispatcher_alloc();
@@ -1999,6 +2246,15 @@ int32_t wifi_survey_app(void* p) {
     view_set_input_callback(app->chart, chart_input);
     view_set_previous_callback(app->chart, prev_main);
     view_dispatcher_add_view(app->vd, ViewChart, app->chart);
+
+    app->rx_stream = furi_stream_buffer_alloc(2048, 1);
+    app->worker = furi_thread_alloc_ex("WifiSurveyRx", 2048, worker_thread, app);
+    furi_thread_start(app->worker);
+
+    app->serial = furi_hal_serial_control_acquire(FuriHalSerialIdUsart);
+    furi_check(app->serial);
+    furi_hal_serial_init(app->serial, 115200);
+    furi_hal_serial_async_rx_start(app->serial, rx_callback, app, false);
 
     send_cmd(app, "PING");
     view_dispatcher_switch_to_view(app->vd, ViewMain);

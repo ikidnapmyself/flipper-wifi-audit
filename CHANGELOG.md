@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3
+
+- Harden Wi-Fi, UART, saved-file and browser handling against untrusted input.
+- Clarify active scanning and document security reporting and release verification.
+
 ## 0.2
 
 - Deauth guard: alarm for deauthentication and disassociation floods against one of your networks, with the sender's signal strength and a log in `deauth_log.csv`. Needs the 0.2 devboard firmware.
