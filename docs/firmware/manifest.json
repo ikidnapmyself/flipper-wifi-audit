@@ -1,0 +1,13 @@
+{
+  "name": "Flipper Wi-Fi Audit",
+  "version": "0.2",
+  "new_install_prompt_erase": true,
+  "builds": [
+    {
+      "chipFamily": "ESP32-S2",
+      "parts": [
+        { "path": "wifi_survey_esp32s2_merged.bin", "offset": 0 }
+      ]
+    }
+  ]
+}

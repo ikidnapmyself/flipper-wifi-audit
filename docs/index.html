@@ -1,0 +1,747 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Flipper Wi-Fi Audit setup</title>
+<meta name="claude:search" content="An illustrated, interactive setup guide for a Flipper Zero Wi-Fi survey and security app that runs with the ESP32-S2 Wi-Fi devboard. Visitors tick off each step of getting the files, flashing the board from the browser or a terminal, installing the app and testing it, and a progress bar tracks how far they are. A usage section shows each tool (signal meter, placement report, security check, deauth guard, evil-twin watch, channel chart) as a drawn Flipper screen with steps and how to read it. Styled in Flipper orange and black with a drawing of a computer cabled to the Flipper and board. Also a project landing page, install checklist or flashing walkthrough.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-2 -2 14 14' shape-rendering='crispEdges'%3E%3Crect x='-2' y='-2' width='14' height='14' rx='3' fill='%23ff8200'/%3E%3Cpath d='M2 0h6v1H2zM1 1h1v1H1zM8 1h1v1H8zM0 2h1v1H0zM3 2h4v1H3zM9 2h1v1H9zM2 3h1v1H2zM7 3h1v1H7zM1 4h1v1H1zM4 4h2v1H4zM8 4h1v1H8zM3 5h1v1H3zM6 5h1v1H6zM4 7h2v2H4z' fill='%23140a00'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@600;700&family=Inter:wght@400;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#100b07);--ink:light-dark(#141210,#f4ede4);--mute:light-dark(#5d554c,#b3a99c);--or:#ff8200;--or2:light-dark(#fff1e2,#24170b);--panel:light-dark(#f6f3ef,#1a130d);--line:light-dark(#e2dcd4,#33281d);--code:light-dark(#141210,#060403);--ok:light-dark(#0f7a3d,#4fd08a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:110px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Pixelify Sans",Inter,sans-serif;line-height:1.05;margin:0}
+h1{font-size:clamp(34px,5.2vw,52px)}
+.brand{display:flex;align-items:center;gap:.35em}.brand svg{width:1em;height:1em;flex:none}
+h2{font-size:clamp(28px,3.6vw,38px);margin-bottom:8px}
+h3{font-size:22px;margin-bottom:6px}
+p{max-width:68ch;margin:0 0 12px}
+a{color:inherit}
+code{font:14px/1.5 "JetBrains Mono",ui-monospace,monospace;overflow-wrap:anywhere}
+.band{padding-block:clamp(28px,4vw,64px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+.hero{background:var(--or);color:#140a00}
+.hero .wrap{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(20px,3vw,48px);align-items:center}
+.hero p{font-size:17px}
+.lead{font-size:18px;font-weight:600}
+.hero svg{width:100%;height:auto;display:block}
+.cta{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}
+.cta a{display:inline-flex;align-items:center;min-height:44px;padding:0 18px;border-radius:10px;font-weight:700;text-decoration:none;background:#140a00;color:#ffd8ad}
+.cta a+a{background:transparent;color:#140a00;border:2px solid #140a00}
+.cta a:focus-visible{outline:3px solid #140a00;outline-offset:2px}
+[hidden]{display:none!important}
+.site{position:sticky;top:0;z-index:5;background:#140a00;color:#ffd8ad;display:flex;flex-wrap:wrap;align-items:center;gap:6px 18px;padding:8px max(4vw,16px)}
+.site a{color:#ffd8ad;text-decoration:none}
+.site .logo{display:flex;align-items:center;gap:8px;font:700 20px "Pixelify Sans",Inter,sans-serif;color:var(--or);padding:6px 4px;border-radius:8px}
+.site .logo svg{width:20px;height:20px}
+.pages{display:flex;flex-wrap:wrap;gap:3px;background:#2b1a08;border-radius:11px;padding:3px}
+.pages a{padding:7px 14px;border-radius:8px;font:600 15px Inter,sans-serif}
+.pages a[aria-current=page]{background:var(--or);color:#140a00}
+.sections{display:flex;flex-wrap:wrap;gap:2px;flex:1 1 auto;padding-left:14px;border-left:1px solid #4a2e10}
+.sections a{padding:7px 10px;border-radius:8px;font:600 14px Inter,sans-serif}
+.site a:hover,.site a:focus-visible{outline:2px solid var(--or);outline-offset:-2px}
+.pages a[aria-current=page]:hover{outline:none}
+@media(max-width:760px){.site{position:static}.sections{border-left:0;padding-left:0}}
+.prog{display:flex;align-items:center;gap:12px;flex:1 1 260px}
+.track{flex:1;height:12px;background:#2b1a08;border-radius:99px;overflow:hidden}
+.fill{height:100%;width:0;background:var(--or);transition:width .3s}
+.prog output{font:600 14px "JetBrains Mono",monospace;white-space:nowrap}
+.reset{min-height:36px;padding:0 12px;font:600 14px Inter,sans-serif;background:transparent;color:#ffd8ad;border:1px solid #4a2e10;border-radius:8px;cursor:pointer}
+.reset:focus-visible{outline:2px solid var(--or)}
+.steps{display:grid;gap:clamp(28px,4vw,48px)}
+.step{display:grid;grid-template-columns:72px minmax(0,1fr);gap:20px;align-items:start}
+.num{font:700 44px/1 "Pixelify Sans",sans-serif;background:var(--or);color:#140a00;border-radius:16px;height:72px;display:grid;place-items:center;transition:background .3s}
+.step.done .num{background:var(--ok);color:var(--bg)}
+.step .body{border-top:2px solid var(--line);padding-top:14px}
+.step .meta{font:600 14px "JetBrains Mono",monospace;color:var(--mute)}
+.step.done .meta{color:var(--ok)}
+.items{list-style:none;padding:0;margin:16px 0 0;display:grid;gap:4px}
+.item{display:grid;grid-template-columns:28px minmax(0,1fr);gap:12px;padding:12px 14px;border-radius:12px;transition:background .2s}
+.item:hover{background:var(--panel)}
+.item input{appearance:none;width:26px;height:26px;margin:0;border:2px solid var(--or);border-radius:7px;cursor:pointer;display:grid;place-items:center;background:var(--bg)}
+.item input:checked{background:var(--or)}
+.item input:checked::after{content:"";width:7px;height:13px;border:solid #140a00;border-width:0 3px 3px 0;transform:translateY(-2px) rotate(45deg)}
+.item input:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.item label{cursor:pointer;font-weight:600}
+.item.on label{color:var(--mute);text-decoration:line-through;text-decoration-color:var(--or)}
+.item .why{color:var(--mute);font-size:15px;margin:4px 0 0}
+.web{margin-top:12px;background:var(--or2);border:2px solid var(--or);border-radius:14px;padding:16px 18px}
+.web h3{font-size:20px;margin-bottom:10px}
+.flash{min-height:48px;padding:0 22px;font:700 17px Inter,sans-serif;background:var(--or);color:#140a00;border:0;border-radius:10px;cursor:pointer;box-shadow:0 3px 0 #140a00}
+.flash:hover{filter:brightness(1.05)}
+.flash:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.nosup{margin:0;font-weight:600;font-size:15px}
+.mini{margin:12px 0 0;padding-left:20px;display:grid;gap:6px;font-size:15px}
+.item details summary{font-size:15px}
+.cmd{position:relative;background:var(--code);color:#f4ede4;border-radius:10px;margin:10px 0 4px}
+.cmd pre{margin:0;padding:14px 84px 14px 16px;overflow-x:auto}
+.cmd pre code{color:#f4ede4}
+.cmd .c{color:#ff9f45}
+.cmd .h{color:#8a8075}
+.copy{position:absolute;top:8px;right:8px;min-height:36px;min-width:64px;font:600 14px Inter,sans-serif;background:#2b1a08;color:#ffd8ad;border:1px solid #4a2e10;border-radius:8px;cursor:pointer}
+.copy:focus-visible{outline:2px solid var(--or)}
+.note{border-left:4px solid var(--or);background:var(--or2);padding:10px 14px;border-radius:0 10px 10px 0;font-size:15px;max-width:72ch;margin:14px 0 0}
+details{margin-top:16px;background:var(--panel);border-radius:12px;padding:4px 16px}
+summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 4px}
+.btns span{display:flex;align-items:center;gap:8px;background:var(--or2);border:1px solid var(--line);border-radius:10px;padding:8px 12px;font-weight:600;font-size:15px}
+.btns b{font:700 13px "JetBrains Mono",monospace;background:var(--or);color:#140a00;border-radius:6px;padding:2px 7px}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:clamp(20px,3vw,40px)}
+.dark{background:#140a00;color:#f4ede4}
+.dark .lead{color:#ffd8ad}
+.dark .item:hover{background:#2b1a08}
+.dark .item input{background:#140a00}
+.dark .item.on label,.dark .item .why,.dark .meta{color:#b3a99c}
+.chat{display:grid;gap:8px;margin-top:16px;font:14px "JetBrains Mono",monospace}
+.chat div{padding:10px 14px;border-radius:10px;max-width:85%}
+.chat .f{background:var(--or);color:#140a00;justify-self:start}
+.chat .b{background:#2b1a08;color:#ffd8ad;justify-self:end;border:1px solid #4a2e10}
+.chat small{display:block;font:600 12px Inter,sans-serif;opacity:.75}
+.win{display:none;margin-top:20px;background:var(--or);color:#140a00;border-radius:12px;padding:16px 20px;font-weight:700;font-size:18px}
+.win.show{display:block}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:14px;color:var(--mute);font-weight:600}
+.flow{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));margin:20px 0}
+.flow div{background:var(--panel);padding:16px;border-right:4px solid var(--or2)}
+.flow div:first-child{border-radius:12px 0 0 12px}
+.flow div:last-child{border-radius:0 12px 12px 0;border-right:0;background:var(--or);color:#140a00}
+.flow b{display:block;margin-bottom:4px}
+.flow span{font-size:14px}
+.list{padding-left:20px;margin:12px 0 0;display:grid;gap:6px}
+footer{font-size:14px;color:var(--mute)}
+.use{background:var(--panel)}
+.tool{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(20px,3vw,48px);align-items:start;margin-top:clamp(28px,4vw,48px);padding-top:clamp(20px,3vw,32px);border-top:2px solid var(--line)}
+.screen{background:#1b1815;border-radius:22px;padding:clamp(14px,2vw,22px);box-shadow:inset 0 -6px 0 #000}
+.lcd{display:block;width:100%;height:auto;border-radius:4px;image-rendering:pixelated}
+.how h4{font:700 15px Inter,sans-serif;margin:16px 0 6px;color:var(--or)}
+:root:not([data-theme=dark]) .how h4{color:#b35a00}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .how h4{color:var(--or)}}
+.how ol,.how ul{margin:0;padding-left:22px;display:grid;gap:6px}
+.scale{display:flex;margin-top:16px;border-radius:10px;overflow:hidden;font-size:13px}
+.scale span{flex:1 1 var(--w);padding:8px;background:var(--c);color:#140a00}
+.scale b{display:block;font-size:14px}
+.bdgs{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;margin-top:6px}
+.bdg{font:700 12px "JetBrains Mono",monospace;background:var(--ink);color:var(--bg);border-radius:4px;padding:1px 6px}
+.scroll{overflow-x:auto}
+@media(max-width:820px){.hero .wrap,.tool{grid-template-columns:minmax(0,1fr)}.step{grid-template-columns:minmax(0,1fr);gap:10px}.num{width:56px;height:56px;font-size:34px;border-radius:12px}.flow div,.flow div:first-child,.flow div:last-child{border-radius:0;border-right:0;border-bottom:4px solid var(--or2)}.item{padding:10px 4px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute);font-weight:600}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<header class="band hero">
+  <div class="wrap">
+    <div>
+      <h1 class="brand"><svg viewBox="0 0 10 10" shape-rendering="crispEdges" aria-hidden="true"><path d="M2 0h6v1H2zM1 1h1v1H1zM8 1h1v1H8zM0 2h1v1H0zM3 2h4v1H3zM9 2h1v1H9zM2 3h1v1H2zM7 3h1v1H7zM1 4h1v1H1zM4 4h2v1H4zM8 4h1v1H8zM3 5h1v1H3zM6 5h1v1H6zM4 7h2v2H4z" fill="currentColor"/></svg>Flipper Wi-Fi Audit</h1>
+      <p class="lead">Signal maps, router placement, a Wi-Fi security grade and alarms for deauth attacks and evil twins on your own network, with a Flipper Zero and its Wi-Fi devboard.</p>
+      <p>Two files, two devices, about ten minutes. Tick each box as you go; this page remembers where you stopped.</p>
+      <div class="cta">
+        <a href="#get">Start setup</a>
+        <a href="https://github.com/ikidnapmyself/flipper-wifi-audit">View on GitHub</a>
+      </div>
+    </div>
+    <svg viewBox="0 0 900 470" role="img" aria-label="A computer connected by USB-C cables to a Flipper Zero and to the Wi-Fi devboard, with the board plugged into the Flipper's GPIO header">
+      <defs>
+        <linearGradient id="scr" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a2622"/><stop offset="1" stop-color="#141210"/></linearGradient>
+        <linearGradient id="lcd" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffa340"/><stop offset="1" stop-color="#ff8a10"/></linearGradient>
+        <linearGradient id="can" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e8e6e2"/><stop offset="1" stop-color="#a9a6a0"/></linearGradient>
+        <linearGradient id="body" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#e9e4dd"/></linearGradient>
+      </defs>
+      <ellipse cx="200" cy="402" rx="200" ry="16" fill="#140a00" opacity=".18"/>
+      <ellipse cx="700" cy="212" rx="170" ry="12" fill="#140a00" opacity=".18"/>
+      <ellipse cx="700" cy="432" rx="130" ry="10" fill="#140a00" opacity=".18"/>
+      <path d="M330 250 C 470 250, 470 110, 548 118" fill="none" stroke="#140a00" stroke-width="7" stroke-linecap="round"/>
+      <path d="M330 300 C 450 300, 470 380, 586 370" fill="none" stroke="#140a00" stroke-width="7" stroke-linecap="round"/>
+      <rect x="470" y="86" width="150" height="36" rx="18" fill="#140a00"/>
+      <text x="545" y="110" text-anchor="middle" font-family="JetBrains Mono,monospace" font-size="18" fill="#ffd8ad">.fap → app</text>
+      <rect x="420" y="380" width="148" height="36" rx="18" fill="#140a00"/>
+      <text x="494" y="404" text-anchor="middle" font-family="JetBrains Mono,monospace" font-size="18" fill="#ffd8ad">.bin → board</text>
+      <rect x="30" y="60" width="320" height="220" rx="16" fill="#1b1815"/>
+      <rect x="44" y="74" width="292" height="192" rx="6" fill="url(#scr)"/>
+      <text x="60" y="108" font-family="JetBrains Mono,monospace" font-size="15" fill="#8a8075">~/flipper-wifi-audit</text>
+      <text x="60" y="140" font-family="JetBrains Mono,monospace" font-size="16" fill="#ff9f45">$ <tspan fill="#f4ede4">esptool write_flash</tspan></text>
+      <text x="60" y="166" font-family="JetBrains Mono,monospace" font-size="15" fill="#4fd08a">Hash of data verified.</text>
+      <text x="60" y="200" font-family="JetBrains Mono,monospace" font-size="16" fill="#ff9f45">$ <tspan fill="#f4ede4">ufbt launch</tspan></text>
+      <text x="60" y="226" font-family="JetBrains Mono,monospace" font-size="15" fill="#4fd08a">Launching wifi_survey</text>
+      <rect x="60" y="240" width="12" height="16" fill="#ff8200"/>
+      <path d="M0 296 L30 280 L350 280 L380 296 Q380 306 370 306 L10 306 Q0 306 0 296Z" fill="#cfc8bf"/>
+      <path d="M0 296 L380 296 L380 300 Q380 306 370 306 L10 306 Q0 306 0 300Z" fill="#a9a196"/>
+      <rect x="160" y="282" width="60" height="6" rx="3" fill="#a9a196"/>
+      <text x="190" y="350" text-anchor="middle" font-family="Inter,sans-serif" font-weight="700" font-size="22" fill="#140a00">Your computer</text>
+      <rect x="548" y="40" width="320" height="160" rx="54" fill="url(#body)"/>
+      <path d="M548 120 L868 120 L868 146 Q868 200 814 200 L602 200 Q548 200 548 146Z" fill="#d9d2c8" opacity=".6"/>
+      <rect x="590" y="68" width="150" height="86" rx="8" fill="#1b1815"/>
+      <rect x="598" y="76" width="134" height="70" rx="3" fill="url(#lcd)"/>
+      <text x="665" y="102" text-anchor="middle" font-family="Pixelify Sans,monospace" font-weight="700" font-size="16" fill="#140a00">Wi-Fi Survey</text>
+      <rect x="610" y="112" width="58" height="8" fill="#140a00"/>
+      <rect x="610" y="126" width="88" height="8" fill="#140a00" opacity=".55"/>
+      <circle cx="800" cy="112" r="38" fill="#1b1815"/>
+      <circle cx="800" cy="112" r="15" fill="#ff8200"/>
+      <circle cx="846" cy="160" r="10" fill="#1b1815"/>
+      <rect x="630" y="28" width="150" height="14" rx="3" fill="#1b1815"/>
+      <text x="708" y="236" text-anchor="middle" font-family="Inter,sans-serif" font-weight="700" font-size="22" fill="#140a00">Flipper Zero</text>
+      <text x="708" y="260" text-anchor="middle" font-family="Inter,sans-serif" font-size="16" fill="#140a00">runs the app</text>
+      <path d="M705 270 L705 290" stroke="#140a00" stroke-width="3" stroke-dasharray="6 5"/>
+      <text x="720" y="288" font-family="JetBrains Mono,monospace" font-size="14" fill="#140a00">GPIO header, UART</text>
+      <rect x="586" y="300" width="240" height="124" rx="10" fill="#1b1815"/>
+      <rect x="586" y="300" width="240" height="10" rx="4" fill="#2e2924"/>
+      <g fill="#c9a24a">
+        <rect x="606" y="314" width="8" height="8"/><rect x="622" y="314" width="8" height="8"/><rect x="638" y="314" width="8" height="8"/><rect x="654" y="314" width="8" height="8"/><rect x="670" y="314" width="8" height="8"/><rect x="686" y="314" width="8" height="8"/><rect x="702" y="314" width="8" height="8"/><rect x="718" y="314" width="8" height="8"/><rect x="734" y="314" width="8" height="8"/><rect x="750" y="314" width="8" height="8"/><rect x="766" y="314" width="8" height="8"/><rect x="782" y="314" width="8" height="8"/><rect x="798" y="314" width="8" height="8"/>
+      </g>
+      <rect x="680" y="336" width="110" height="74" rx="4" fill="url(#can)"/>
+      <text x="735" y="378" text-anchor="middle" font-family="JetBrains Mono,monospace" font-size="14" font-weight="600" fill="#3a3530">ESP32-S2</text>
+      <rect x="574" y="356" width="22" height="30" rx="5" fill="#a9a6a0"/>
+      <rect x="610" y="344" width="44" height="20" rx="4" fill="#ff8200"/>
+      <text x="632" y="358" text-anchor="middle" font-family="Inter,sans-serif" font-size="11" font-weight="700" fill="#140a00">BOOT</text>
+      <rect x="610" y="376" width="44" height="20" rx="4" fill="#f4ede4"/>
+      <text x="632" y="390" text-anchor="middle" font-family="Inter,sans-serif" font-size="11" font-weight="700" fill="#140a00">RESET</text>
+      <text x="706" y="458" text-anchor="middle" font-family="Inter,sans-serif" font-weight="700" font-size="22" fill="#140a00">Wi-Fi devboard</text>
+    </svg>
+  </div>
+</header>
+
+<header class="site">
+  <a class="logo" href="index.html"><svg viewBox="0 0 10 10" shape-rendering="crispEdges" aria-hidden="true"><path d="M2 0h6v1H2zM1 1h1v1H1zM8 1h1v1H8zM0 2h1v1H0zM3 2h4v1H3zM9 2h1v1H9zM2 3h1v1H2zM7 3h1v1H7zM1 4h1v1H1zM4 4h2v1H4zM8 4h1v1H8zM3 5h1v1H3zM6 5h1v1H6zM4 7h2v2H4z" fill="currentColor"/></svg>Flipper Wi-Fi Audit</a>
+  <nav class="pages" aria-label="Pages"><a href="index.html" aria-current="page">Setup guide</a><a href="checkup.html">Checkup</a><a href="heatmap.html">Heatmap</a></nav>
+  <nav class="sections" aria-label="Sections on this page"><a href="#get">0 Get</a><a href="#flash">1 Flash</a><a href="#install">2 Install</a><a href="#test">3 Test</a><a href="#use">Use it</a><a href="#fix">Fixes</a><a href="#publish">Maintainers</a></nav>
+  <div class="prog">
+    <div class="track" aria-hidden="true"><div class="fill" id="fill"></div></div>
+    <output id="count" aria-live="polite">0 / 0</output>
+    <button class="reset" id="reset" type="button">Reset</button>
+  </div>
+</header>
+
+<main>
+  <section class="band">
+    <div class="wrap steps" id="steps"></div>
+  </section>
+
+  <section class="band dark" id="test">
+    <div class="wrap two">
+      <div id="testStep"></div>
+      <div>
+        <h3>What travels over the wire</h3>
+        <p style="color:#b3a99c">UART at 115200 baud. Every board reply starts with <code>#</code>.</p>
+        <div class="chat" id="chat"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="band use" id="use">
+    <div class="wrap">
+      <h2>Use it: six tools, one menu</h2>
+      <p class="lead">Every tool starts from the same place. Open <b>Wi-Fi Survey</b>, run <b>Scan &amp; pick my networks</b>, and press OK on each network that's yours so it shows <code>[*]</code>. You only do this once. The Flipper remembers your picks and scans by itself each time the app opens, so after that you go straight to a tool.</p>
+      <p>The screens below are drawn to match the Flipper's 128×64 display. Sample values.</p>
+
+      <article class="tool" id="use-meter">
+        <div class="screen"><svg class="lcd" viewBox="0 0 128 64" role="img" aria-label="Signal meter screen showing -52 dBm, Good, a signal bar and a history graph">
+          <rect width="128" height="64" fill="#ff8a10"/>
+          <g fill="#140a00" font-family="Pixelify Sans,monospace">
+            <text x="1" y="8" font-size="8">HomeNet</text><text x="127" y="8" font-size="8" text-anchor="end">ch6</text>
+            <text x="1" y="28" font-size="20" font-weight="700">-52</text>
+            <text x="52" y="19" font-size="10" font-weight="700">Good</text>
+            <text x="52" y="28" font-size="7">min -58  max -49</text>
+            <rect x="0.5" y="31.5" width="127" height="5" fill="none" stroke="#140a00"/><rect x="1" y="32" width="80" height="4"/>
+            <g class="bars" data-kind="meter" data-v="-61,-60,-60,-58,-59,-57,-57,-56,-55,-55,-54,-56,-55,-53,-54,-52,-53,-52,-51,-52,-52,-53,-52,-50,-49,-50,-51,-52,-52,-52,-53,-52,-55,-57,-60,-62,-64,-66,-67,-66,-64,-61,-58,-56,-54,-53,-52,-52,-51,-52"></g>
+            <text x="1" y="63" font-size="7">Bedroom: -52</text><text x="127" y="63" font-size="7" text-anchor="end">3 saved</text>
+          </g></svg></div>
+        <div class="how">
+          <h3>Signal meter</h3>
+          <p>Live strength of one network as you walk, so you can save a reading in each room.</p>
+          <h4>How to use it</h4>
+          <ol>
+            <li>Main menu → <b>Signal meter</b> → pick your network.</li>
+            <li>Walk to a room. Hold the Flipper still at chest height for 2 to 3 seconds.</li>
+            <li>Press <b>OK</b>. It takes the last two seconds as the reading and asks for a room name. Type one, such as <code>Kitchen</code>, and press OK on <b>Save</b>. Back skips the spot.</li><li>On a second run the last run's room names are suggested in the same order, so walk the same route and just press Save. Saving a name that already exists replaces that room's reading.</li>
+            <li>Repeat in every room, then press <b>Back</b> to stop.</li>
+          </ol>
+          <h4>How to read it</h4>
+          <ul>
+            <li><b>Big number:</b> signal right now in dBm. Closer to zero is stronger.</li>
+            <li><b>Word:</b> what that number means, from Excellent to Very weak.</li>
+            <li><b>Bar:</b> the same reading on a scale from -90 (empty) to -30 dBm (full).</li>
+            <li><b>Graph:</b> the last 25 seconds, newest on the right. Taller is stronger. A dip as you walk past the fridge is the fridge.</li>
+          </ul>
+          <div class="scale" aria-label="dBm scale">
+            <span style="--w:20%;--c:#ff8200">-30 to -50<b>Excellent</b></span><span style="--w:10%;--c:#ff9d3d">-50 to -60<b>Good</b></span><span style="--w:7%;--c:#ffb874">-60 to -67<b>Fair</b></span><span style="--w:8%;--c:#ffd3a8">-67 to -75<b>Weak</b></span><span style="--w:15%;--c:#ffeedd">below -75<b>Very weak</b></span>
+          </div>
+        </div>
+      </article>
+
+      <article class="tool" id="use-place">
+        <div class="screen"><svg class="lcd" viewBox="0 0 128 64" role="img" aria-label="Placement report screen listing spots with their signal">
+          <rect width="128" height="64" fill="#ff8a10"/>
+          <g fill="#140a00" font-family="Pixelify Sans,monospace">
+            <text x="0" y="10" font-size="10" font-weight="700">Router placement</text>
+            <rect x="0" y="14" width="124" height="12"/><text x="2" y="23" font-size="9" font-weight="700" fill="#ff8a10">Spots</text>
+            <text x="0" y="35" font-size="7">Kitchen</text><text x="123" y="35" font-size="7" text-anchor="end">-48 dBm Excellent</text>
+            <text x="0" y="45" font-size="7">Living room</text><text x="123" y="45" font-size="7" text-anchor="end">-63 dBm Fair</text>
+            <text x="0" y="55" font-size="7">Bedroom</text><text x="123" y="55" font-size="7" text-anchor="end">-77 dBm Very weak</text>
+            <rect x="125" y="0" width="3" height="20"/>
+          </g></svg></div>
+        <div class="how">
+          <h3>Placement report</h3>
+          <p>Turns your saved spots into advice on where the router should go.</p>
+          <h4>How to use it</h4>
+          <ol>
+            <li>Name and save a few rooms with the signal meter first. Spots are kept when you close the app.</li>
+            <li>Main menu → <b>Placement report</b>.</li>
+            <li>Scroll with <b>Up</b> and <b>Down</b>, page with <b>Left</b> and <b>Right</b>.</li>
+            <li>To try a new router position, choose <b>New placement run</b>. The current rooms become <i>before</i>.</li><li>Move the router, measure the same rooms by the same names, then open the report again.</li>
+          </ol>
+          <h4>How to read it</h4>
+          <ul>
+            <li><b>Spots:</b> each saved spot with its average dBm and quality word.</li>
+            <li><b>Best and Worst:</b> your strongest and weakest rooms.</li><li><b>Before and after:</b> each room in both runs, like <code>Kitchen -71 -> -58 +13</code>. Plus is better. A summary badge counts rooms that got better, worse or stayed within 3 dB, with the average change.</li>
+            <li><b>Advice:</b> which way to move the router, what to keep it away from, and where a mesh node would help.</li>
+            <li>Also saved to the SD card as <code>report.txt</code>, with raw numbers in <code>spots.csv</code>.</li><li><b>See it as a heatmap:</b> drop <code>spots.csv</code> on the <a href="heatmap.html">heatmap page</a>, put each room on a floor plan, and the signal is painted between them. Add <code>spots_before.csv</code> to see what moving the router changed. <a href="heatmap.html?sample&amp;view=change">Try the sample</a>.</li>
+          </ul>
+        </div>
+      </article>
+
+      <article class="tool" id="use-sec">
+        <div class="screen"><svg class="lcd" viewBox="0 0 128 64" role="img" aria-label="Security report screen with grade B and finding badges">
+          <rect width="128" height="64" fill="#ff8a10"/>
+          <g fill="#140a00" font-family="Pixelify Sans,monospace">
+            <rect x="0" y="0" width="124" height="12"/><text x="2" y="9" font-size="9" font-weight="700" fill="#ff8a10">HomeNet</text>
+            <text x="0" y="23" font-size="10" font-weight="700">Grade B</text><text x="123" y="23" font-size="10" font-weight="700" text-anchor="end">78/100</text>
+            <text x="0" y="32" font-size="7">WPA2</text><text x="123" y="32" font-size="7" text-anchor="end">ch6 -52 dBm</text>
+            <rect x="0" y="35" width="13" height="9" rx="1"/><text x="2" y="42" font-size="7" fill="#ff8a10">OK</text><text x="26" y="42" font-size="7">WPS is off.</text>
+            <rect x="0" y="46" width="19" height="9" rx="1"/><text x="2" y="53" font-size="7" fill="#ff8a10">MED</text><text x="26" y="53" font-size="7">No PMF. Anyone can</text>
+            <text x="26" y="62" font-size="7">kick your devices off.</text>
+            <rect x="125" y="0" width="3" height="10"/>
+          </g></svg></div>
+        <div class="how">
+          <h3>Security check</h3>
+          <p>Reads each of your routers' broadcasts and grades its settings out of 100.</p>
+          <h4>How to use it</h4>
+          <ol>
+            <li>Mark your networks, then main menu → <b>Security check</b>.</li>
+            <li>Wait while the board tunes to each marked network, 1 to 4 seconds each. The Flipper buzzes when done.</li>
+            <li>Scroll the report. Fix the top findings in your router's settings, then run it again.</li>
+          </ol>
+          <h4>How to read it</h4>
+          <ul>
+            <li><b>Black bar:</b> one network. Below it, the grade A to F and the score, then security mode, channel and signal.</li>
+            <li><b>Badges</b>, worst first:
+              <span class="bdgs"><span class="bdg">CRIT</span> fix today <span class="bdg">HIGH</span> fix soon <span class="bdg">MED</span> worth fixing <span class="bdg">LOW</span> <span class="bdg">INFO</span> good to know <span class="bdg">CHK</span> check yourself, such as a second network with your name <span class="bdg">OK</span> already good</span></li>
+            <li><b>Check by hand:</b> the list at the end covers what radio can't see, like password strength and router updates.</li>
+          </ul>
+        </div>
+      </article>
+
+      <article class="tool" id="use-guard">
+        <div class="screen"><svg class="lcd" viewBox="0 0 128 64" role="img" aria-label="Deauth guard screen showing a Deauth attack banner and a bar graph of frames per second">
+          <rect width="128" height="64" fill="#ff8a10"/>
+          <g fill="#140a00" font-family="Pixelify Sans,monospace">
+            <text x="1" y="8" font-size="8">HomeNet</text><text x="127" y="8" font-size="8" text-anchor="end">ch6</text>
+            <rect x="0" y="11" width="128" height="15" rx="2"/><text x="64" y="22" font-size="10" font-weight="700" fill="#ff8a10" text-anchor="middle">Deauth attack!</text>
+            <text x="1" y="36" font-size="7">Now 42/s</text><text x="127" y="36" font-size="7" text-anchor="end">Total 318</text>
+            <rect x="0" y="53" width="128" height="1"/>
+            <g class="bars" data-kind="guard" data-v="0,0,0,1,0,0,0,0,0,0,0,0,0,2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,3,12,38,57,44,51,49,42"></g>
+            <text x="1" y="63" font-size="7">Peak 57/s</text><text x="127" y="63" font-size="7" text-anchor="end">src -41 dBm</text>
+          </g></svg></div>
+        <div class="how">
+          <h3>Deauth guard</h3>
+          <p>An alarm for the attack that kicks devices off Wi-Fi. It only listens and never transmits.</p>
+          <h4>How to use it</h4>
+          <ol>
+            <li>Main menu → <b>Deauth guard</b> → pick your network.</li>
+            <li>Leave the Flipper near the router. <b>All quiet</b> with a <b>beacons/s</b> count means it can hear your router. <b>No beacons, move closer</b> means it can't.</li>
+            <li>On an attack the banner turns black, the Flipper vibrates and flashes red, and the event goes to <code>deauth_log.csv</code>.</li>
+            <li>To find the sender, walk around and watch <b>src dBm</b>. It climbs toward -30 as you get closer.</li>
+            <li>Press <b>Back</b> to stop.</li>
+          </ol>
+          <h4>How to read it</h4>
+          <ul>
+            <li><b>Now:</b> deauth and disassociation frames naming your router in the last second. <b>Total</b> counts since you started.</li>
+            <li><b>Bars:</b> frames per second over the last 100 seconds, newest on the right.</li>
+            <li><b>Alarm:</b> 10 or more in one second, or 30 or more in ten. A stray one now and then is a phone leaving, and that's normal.</li>
+            <li>If the security check shows PMF required, your devices ignore forged frames. An alarm then means someone is trying, not succeeding.</li>
+          </ul>
+        </div>
+      </article>
+
+      <article class="tool" id="use-twin">
+        <div class="screen"><svg class="lcd" viewBox="0 0 128 64" role="img" aria-label="Evil-twin watch screen showing an Evil twin banner for an open copy of HomeNet">
+          <rect width="128" height="64" fill="#ff8a10"/>
+          <g fill="#140a00" font-family="Pixelify Sans,monospace">
+            <text x="1" y="8" font-size="8">Evil-twin watch</text><text x="127" y="8" font-size="8" text-anchor="end">scan 37</text>
+            <rect x="0" y="11" width="128" height="15" rx="2"/><text x="64" y="22" font-size="10" font-weight="700" fill="#ff8a10" text-anchor="middle">Evil twin!</text>
+            <text x="1" y="36" font-size="7">open copy: HomeNet</text>
+            <text x="1" y="45" font-size="7">7a:21:9c:04:5e:b0</text>
+            <text x="1" y="54" font-size="7">ch11 -39 dBm OPEN</text>
+            <text x="1" y="63" font-size="7">OK=it's mine</text><text x="127" y="63" font-size="7" text-anchor="end">seen 1</text>
+          </g></svg></div>
+        <div class="how">
+          <h3>Evil-twin watch</h3>
+          <p>Raises an alarm when a fake copy of your network appears. A twin uses your network's name to lure devices onto an attacker's radio. Like the guard, it only listens.</p>
+          <h4>How to use it</h4>
+          <ol>
+            <li>Mark your networks in <b>Scan &amp; pick my networks</b>. Mark every router and mesh node you own, since each has its own address.</li>
+            <li>Main menu → <b>Evil-twin watch</b>. It rescans every few seconds and shows <b>All clear</b> while nothing is wrong.</li>
+            <li>On a find the banner turns black, the Flipper vibrates and flashes red, and the event goes to <code>twin_log.csv</code>. Each address alerts once.</li>
+            <li>If it's a device of yours, like a mesh node you didn't mark, press <b>OK</b>. It's trusted from then on, listed in <code>twin_trust.txt</code>.</li>
+            <li>Press <b>Back</b> to stop.</li>
+          </ol>
+          <h4>How to read it</h4>
+          <ul>
+            <li><b>Evil twin!</b> is the serious one:
+              <span class="bdgs"><span class="bdg">open copy</span> your name with no password, the classic trap <span class="bdg">cloned address</span> your router's own address heard on two channels</span></li>
+            <li><b>Twin suspect</b> means check it:
+              <span class="bdgs"><span class="bdg">other security</span> your name, different security <span class="bdg">same name</span> your name and security from an address you didn't mark, often a neighbour with the same default name</span></li>
+            <li>The address, channel and dBm help you tell. A strong copy on another channel that you don't own deserves a walk around with the signal meter.</li>
+          </ul>
+        </div>
+      </article>
+
+      <article class="tool" id="use-chart">
+        <div class="screen"><svg class="lcd" viewBox="0 0 128 64" role="img" aria-label="Channel chart screen: bars for channels 1 to 13, your channel 6 boxed, advice to move to channel 11">
+          <rect width="128" height="64" fill="#ff8a10"/>
+          <g fill="#140a00" font-family="Pixelify Sans,monospace">
+            <text x="1" y="8" font-size="8">Channels 2.4 GHz</text><text x="127" y="8" font-size="8" text-anchor="end">9 nets</text>
+            <g class="chan" data-mine="6" data-v="1:-58,1:-71,3:-80,6:-49,6:-62,6:-75,7:-83,11:-86,13:-88"></g>
+            <rect x="0" y="44" width="128" height="1"/>
+            <text x="10" y="52" font-size="7" text-anchor="middle">1</text><text x="55" y="52" font-size="7" text-anchor="middle">6</text><text x="100" y="52" font-size="7" text-anchor="middle">11</text>
+            <text x="1" y="63" font-size="7">Move ch6 -> ch11</text>
+          </g></svg></div>
+        <div class="how">
+          <h3>Channel chart</h3>
+          <p>Shows how crowded each 2.4 GHz channel is around you, so you can pick a quieter one in your router's settings.</p>
+          <h4>How to use it</h4>
+          <ol>
+            <li>Run <b>Scan &amp; pick my networks</b> where you use Wi-Fi most, then main menu → <b>Channel chart</b>.</li>
+            <li>Press <b>OK</b> to rescan in another room. Back returns to the menu.</li>
+            <li>If it says <b>Move chX → chY</b>, set the router's 2.4 GHz channel to Y instead of Auto, then check again in a day.</li>
+          </ol>
+          <h4>How to read it</h4>
+          <ul>
+            <li><b>Bars:</b> how busy each channel 1 to 13 is. A neighbour counts on its own channel and, less and less, on the four channels each side, because 2.4 GHz channels overlap. Stronger neighbours count more.</li>
+            <li><b>Boxed column with a dot:</b> your network's channel. Your own networks aren't counted.</li>
+            <li><b>Bottom line:</b> advice picks only from 1, 6 and 11, the three channels that don't overlap. It suggests a move when yours is clearly busier than the best of them.</li>
+          </ul>
+        </div>
+      </article>
+
+      <h3 style="margin-top:clamp(28px,4vw,48px)">See everything on one page</h3><p>Drop all of these files on the <a href="checkup.html">checkup page</a>: grades and one combined to-do list, room coverage, deauth attacks over time, evil-twin finds and channel crowding. <a href="checkup.html?sample">See it with sample data</a>. Files stay in your browser.</p><h3 style="margin-top:clamp(28px,4vw,48px)">What it saves</h3>
+      <p>Everything lands on the Flipper's SD card in <code>apps_data/wifi_survey/</code>. Copy it off with qFlipper's file manager.</p>
+      <div class="scroll">
+        <table class="stack">
+          <thead><tr><th>File</th><th>Written by</th><th>What's in it</th></tr></thead>
+          <tbody>
+            <tr><td><code>report.txt</code></td><td>Security check, Placement report</td><td>The last report, as plain text</td></tr>
+            <tr><td><code>spots.csv</code></td><td>Signal meter</td><td>room, ssid, avg, min, max dBm</td></tr><tr><td><code>spots_before.csv</code></td><td>New placement run</td><td>The previous run, same columns, used for before and after</td></tr>
+            <tr><td><code>deauth_log.csv</code></td><td>Deauth guard</td><td>time, network, frames/s, unprotected count, sender dBm, reason code</td></tr>
+            <tr><td><code>twin_log.csv</code></td><td>Evil-twin watch</td><td>time, your network, kind, address, channel, dBm, security</td></tr><tr><td><code>twin_trust.txt</code></td><td>Evil-twin watch</td><td>Addresses you confirmed as yours with OK</td></tr><tr><td><code>scan.csv</code></td><td>Every scan</td><td>The last scan: address, channel, dBm, security, WPS, yours, name</td></tr><tr><td><code>mine.txt</code></td><td>Scan &amp; pick</td><td>Which networks you marked as yours</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section class="band" id="fix">
+    <div class="wrap">
+      <h2>When something's off</h2>
+      <div class="scroll">
+        <table class="stack">
+          <thead><tr><th>Symptom</th><th>Likely cause</th><th>Fix</th></tr></thead>
+          <tbody id="fixes"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section class="band" id="publish" style="background:var(--or2)">
+    <div class="wrap">
+      <h2>For maintainers: cutting a release</h2>
+      <p class="lead">A GitHub Release carries both files. The Flipper Apps Catalog builds only the app, from source at a pinned commit.</p>
+      <div class="flow" id="flow"></div>
+      <div class="two">
+        <div>
+          <h3>GitHub Release</h3>
+          <div class="cmd"><button class="copy" type="button">Copy</button><pre><code><span class="c">git tag</span> v0.1.0
+<span class="c">git push</span> origin v0.1.0
+<span class="c">gh release create</span> v0.1.0 \
+  esp32_firmware/wifi_survey_esp32s2_merged.bin \
+  flipper_app/dist/wifi_survey.fap \
+  --title "v0.1.0" \
+  --notes "Built for official Flipper firmware 1.5.x"</code></pre></div>
+          <p>This page is served by GitHub Pages from <code>docs/</code> on <code>main</code>: Settings → Pages → Deploy from a branch.</p>
+        </div>
+        <div>
+          <h3>Before submitting to the catalog</h3>
+          <ul class="list" id="cat"></ul>
+          <p style="margin-top:14px">Then open a PR with a manifest to <a href="https://github.com/flipperdevices/flipper-application-catalog">flipperdevices/flipper-application-catalog</a>. Their contributing guide lists the exact fields.</p>
+          <p class="note">The catalog ships only the <code>.fap</code>. People still flash the board themselves, so link the Release from the app description.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="band">
+  <div class="wrap">
+    <p>Passive only: the firmware listens and never sends deauth, beacon or attack frames. Only survey networks you own or have permission to test. MIT licensed. Not affiliated with Flipper Devices; "Flipper Zero" is their trademark.</p>
+  </div>
+</footer>
+
+<script type="module" src="https://unpkg.com/esp-web-tools@10.5.2/dist/web/install-button.js?module"></script>
+<script>
+{
+  const REPO = 'https://github.com/ikidnapmyself/flipper-wifi-audit';
+  const KEY = 'fwa-setup-v1';
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const hl = s => esc(s).split('\n').map(l => l.startsWith('#') ? `<span class="h">${l}</span>` : l.replace(/^(\S+)/, '<span class="c">$1</span>')).join('\n');
+  const cmd = s => `<div class="cmd"><button class="copy" type="button">Copy</button><pre><code>${hl(s)}</code></pre></div>`;
+
+  const steps = [
+    { n:'0', id:'get', t:'Get the files and tools',
+      p:'Flashing in the browser and installing with qFlipper need no tools at all. The command-line route needs two small ones.',
+      items:[
+        { id:'dl', t:`Download both files from the <a href="${REPO}/releases/latest">latest release</a>`,
+          why:'<code>wifi_survey_esp32s2_merged.bin</code> is the board firmware; the browser flasher fetches its own copy, so you only need it for esptool. <code>wifi_survey.fap</code> is the Flipper app.' },
+        { id:'uv', t:'Install uv, if you don\'t have it',
+          c:'# macOS and Linux\ncurl -LsSf https://astral.sh/uv/install.sh | sh',
+          why:'Windows: <code>powershell -c "irm https://astral.sh/uv/install.ps1 | iex"</code>' },
+        { id:'tools', t:'Install esptool and ufbt',
+          c:'uv tool install esptool   # flashes the board\nuv tool install ufbt      # builds and installs Flipper apps',
+          why:'Skip esptool if you flash in the browser. Skip ufbt if you install the app with qFlipper.' },
+        { id:'check', t:'Check that both run',
+          c:'esptool version\nufbt status',
+          why:'Not found? Open a new terminal so it picks up <code>~/.local/bin</code> on your PATH.' },
+      ],
+      extra:{ h:'Building from source instead', c:`git clone ${REPO}\ncd flipper-wifi-audit/esp32_firmware\nidf.py set-target esp32s2 && idf.py build\ncd build && esptool --chip esp32s2 merge_bin \\\n  -o ../wifi_survey_esp32s2_merged.bin @flash_args\ncd ../../flipper_app && ufbt`,
+              p:'Needs ESP-IDF 5.3. The app lands in <code>flipper_app/dist/wifi_survey.fap</code>.' } },
+
+    { n:'1', id:'flash', t:'Flash the Wi-Fi devboard',
+      p:'The board is flashed on its own, straight from your computer. The Flipper is not part of this step.',
+      warn:'This replaces the board\'s stock Black Magic debugger firmware. Flipper\'s docs explain how to put it back.',
+      items:[
+        { id:'off', t:'Switch the Flipper off',
+          why:'Or at least close every app. Pulling the board off a running Flipper usually works, but off is safer for both.' },
+        { id:'pull', t:'Pull the devboard off the Flipper',
+          why:'Grip the board, not the Flipper\'s top edge, and rock it gently along its length as you pull. Don\'t twist it, or you\'ll bend header pins.' },
+        { id:'cable', t:'Connect the devboard to your computer with a USB-C data cable',
+          why:'The board takes its power from USB. A charge-only cable is the most common reason nothing shows up. If one cable fails, try another before anything else.' },
+        { id:'boot', t:'Put the board into download mode',
+          btns:[['1','Hold BOOT'],['2','Press and release RESET'],['3','Release BOOT']],
+          why:'Both buttons are labelled on the board. Another way: hold BOOT while you plug the cable in, then let go.' },
+        { id:'write', t:'Write the firmware',
+          why:'Pick one route. The browser needs nothing installed. The terminal needs esptool from step 0.',
+          html:`<div class="web">
+            <h3>In the browser</h3>
+            <esp-web-install-button manifest="firmware/manifest.json">
+              <button slot="activate" class="flash" type="button">Flash in browser</button>
+              <p slot="unsupported" class="nosup">This browser can't talk to USB devices. Use Chrome or Edge on a desktop, or the terminal route.</p>
+              <p slot="not-allowed" class="nosup">The web flasher only works over HTTPS. Open this page from GitHub Pages.</p>
+            </esp-web-install-button>
+            <ol class="mini">
+              <li>Click <b>Flash in browser</b> and pick the port that just appeared: <code>usbmodem…</code> on macOS, <code>ttyACM…</code> on Linux, <code>COM…</code> on Windows.</li>
+              <li>Accept the erase prompt. Old settings on the board aren't needed.</li>
+              <li>Wait for <b>Installation complete</b>, about 30 seconds. An error after that point is normal for this chip; go to the next box.</li>
+            </ol>
+          </div>
+          <details><summary>Or from a terminal with esptool</summary>
+            <p>Find the board's port. Run it before and after download mode if several devices are plugged in. On Windows, look for a new COM port in Device Manager under Ports.</p>
+            ${cmd('ls /dev/cu.usb*     # macOS: look for usbmodem…\nls /dev/ttyACM*     # Linux')}
+            <p>Then write the file, from the folder that holds it, with your port:</p>
+            ${cmd('esptool --chip esp32s2 --port /dev/cu.usbmodem01 \\\n  write_flash 0x0 wifi_survey_esp32s2_merged.bin')}
+            <p>It ends with <code>Hash of data verified.</code> On esptool 4.x the command is <code>esptool.py</code>.</p>
+          </details>` },
+        { id:'reset', t:'Press RESET to start the new firmware',
+          why:'In download mode this chip can\'t always reset itself over USB, so the flasher may warn or show an error at the end. That\'s expected.' },
+        { id:'back', t:'Unplug USB and put the board back on the Flipper',
+          why:'Same way round as it came off. Line the header up with the Flipper\'s top GPIO row so every pin sits in a socket, then press it fully home.' },
+      ] },
+
+    { n:'2', id:'install', t:'Install the app on the Flipper',
+      p:'The app needs official Flipper firmware 1.5.x. Other firmwares may work if they share the same API version.',
+      items:[
+        { id:'fw', t:'Check the Flipper\'s firmware version',
+          why:'qFlipper shows it on the device screen. Update there if you\'re behind. An older or newer version causes an "API mismatch" when the app opens.' },
+        { id:'conn', t:'Switch the Flipper on and connect it by USB-C',
+          why:'The devboard can stay on the GPIO header for this.' },
+        { id:'copy', t:'Copy the app onto the SD card',
+          why:'<b>With qFlipper:</b> open the file manager, go to <code>SD Card/apps/GPIO/</code> and drop <code>wifi_survey.fap</code> in. <b>With ufbt, from a clone:</b> quit qFlipper first, since it holds the serial port.',
+          c:'cd flipper-wifi-audit/flipper_app\nufbt update    # once per firmware version\nufbt launch    # builds, copies to SD and starts the app' },
+        { id:'open', t:'Open it: Apps → GPIO → Wi-Fi Survey',
+          why:'If it opens without an error, the app side is done.' },
+      ] },
+  ];
+
+  const test = { n:'3', id:'test-s', t:'Smoke test', dark:true,
+    p:'Board on the Flipper, app open. If your own network shows up, both halves are talking.',
+    items:[
+      { id:'scan', t:'Open Scan & pick my networks',
+        why:'The Flipper sends PING, then SCAN. A "no board" message means the firmware isn\'t running: redo step 1.' },
+      { id:'seen', t:'Your network appears within a few seconds',
+        why:'Only 2.4 GHz networks show. 5 GHz and 6 GHz are invisible to the ESP32-S2.' },
+      { id:'mine', t:'Press OK on your network to mark it [*]',
+        why:'Marked networks are what the signal meter and security check use.' },
+      { id:'meter', t:'Open Signal meter and walk a few steps',
+        why:'The dBm number should move as you go. Above -60 is good, below -75 is weak.' },
+    ] };
+
+  let done = {};
+  try { done = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { done = {}; }
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(done)); } catch {} };
+
+  const renderItem = (s, it) => {
+    const id = `${s.id}-${it.id}`;
+    return `<li class="item${done[id] ? ' on' : ''}" data-id="${id}">
+      <input type="checkbox" id="cb-${id}"${done[id] ? ' checked' : ''}>
+      <div>
+        <label for="cb-${id}">${it.t}</label>
+        ${it.btns ? `<div class="btns">${it.btns.map(([k,v]) => `<span><b>${k}</b>${v}</span>`).join('')}</div>` : ''}
+        ${it.why ? `<p class="why">${it.why}</p>` : ''}
+        ${it.c ? cmd(it.c) : ''}
+        ${it.html || ''}
+      </div>
+    </li>`;
+  };
+  const renderStep = s => `
+    <article class="step" id="${s.id}" data-step="${s.id}">
+      <div class="num">${s.n}</div>
+      <div class="body">
+        <h2>${s.t}</h2>
+        <div class="meta" data-meta></div>
+        ${s.p ? `<p style="margin-top:8px">${s.p}</p>` : ''}
+        ${s.warn ? `<p class="note">${s.warn}</p>` : ''}
+        <ul class="items">${s.items.map(it => renderItem(s, it)).join('')}</ul>
+        ${s.extra ? `<details><summary>${s.extra.h}</summary><p>${s.extra.p}</p>${cmd(s.extra.c)}</details>` : ''}
+      </div>
+    </article>`;
+
+  document.getElementById('steps').innerHTML = steps.map(renderStep).join('');
+  document.getElementById('testStep').innerHTML = renderStep(test).replace('class="step"', 'class="step" style="grid-template-columns:minmax(0,1fr)"') + '<div class="win" id="win">All set. Walk your rooms, then run the security check.</div>';
+
+  const update = () => {
+    const all = [...document.querySelectorAll('.item')];
+    const n = all.filter(li => done[li.dataset.id]).length;
+    document.getElementById('fill').style.width = (all.length ? n / all.length * 100 : 0) + '%';
+    document.getElementById('count').textContent = `${n} / ${all.length} done`;
+    document.querySelectorAll('[data-step]').forEach(st => {
+      const its = [...st.querySelectorAll('.item')];
+      const k = its.filter(li => done[li.dataset.id]).length;
+      st.classList.toggle('done', k === its.length);
+      st.querySelector('[data-meta]').textContent = k === its.length ? 'Done' : `${k} of ${its.length}`;
+    });
+    document.getElementById('win').classList.toggle('show', n === all.length);
+  };
+
+  document.addEventListener('change', e => {
+    const li = e.target.closest('.item');
+    if (!li) return;
+    if (e.target.checked) done[li.dataset.id] = 1; else delete done[li.dataset.id];
+    li.classList.toggle('on', e.target.checked);
+    save(); update();
+  });
+
+  document.getElementById('reset').addEventListener('click', () => {
+    done = {}; save();
+    document.querySelectorAll('.item').forEach(li => { li.classList.remove('on'); li.querySelector('input').checked = false; });
+    update();
+  });
+
+  document.addEventListener('click', async e => {
+    const b = e.target.closest('.copy');
+    if (!b) return;
+    const text = b.parentElement.querySelector('code').textContent;
+    try { await navigator.clipboard.writeText(text); b.textContent = 'Copied'; }
+    catch { b.textContent = 'Select'; }
+    setTimeout(() => { b.textContent = 'Copy'; }, 1500);
+  });
+
+  const chat = [
+    ['f','Flipper','PING'],['b','Board','#READY|1'],['f','Flipper','SCAN'],
+    ['b','Board','#AP|bssid|ch|rssi|auth|…|ssid'],['b','Board','#SCANEND|n'],
+    ['f','Flipper','TRACK <bssid> <ch>'],['b','Board','#RSSI|bssid|avg|min|max|n'],
+  ];
+  document.getElementById('chat').innerHTML = chat.map(([k,w,m]) => `<div class="${k}"><small>${w}</small>${esc(m)}</div>`).join('');
+
+  const fixes = [
+    ['No board, or no reply to PING','Old firmware still on the board','Redo step 1'],
+    ['No new serial port appears','Charge-only cable, or not in download mode','Swap the cable, then hold BOOT and tap RESET again'],
+    ['esptool or the browser can\'t connect','Board left download mode','Redo BOOT + RESET and flash right away'],
+    ['No Flash in browser button','Browser without Web Serial (Safari, Firefox, phones)','Use Chrome or Edge on a desktop, or esptool'],
+    ['Port missing from the browser\'s list','Another app holds the port','Close Arduino, esptool or other serial monitors and retry'],
+    ['Scan finds nothing','Board not fully seated','Press it fully onto the header and restart the app'],
+    ['Some networks missing','They are on 5 GHz','Expected. The ESP32-S2 hears 2.4 GHz only'],
+    ['ufbt can\'t find the Flipper','qFlipper holds the serial port','Quit qFlipper and run it again'],
+    ['API mismatch when the app opens','Flipper firmware differs from the app\'s SDK','Update the Flipper, or rebuild with a matching ufbt channel'],
+    ['Deauth guard stays on "Listening..."','Board runs firmware older than 0.2','Flash the latest firmware from step 1'],
+    ['Deauth guard: no beacons, move closer','Router out of range on that channel','Move the Flipper nearer the router'],
+  ];
+  document.getElementById('fixes').innerHTML = fixes.map(r => `<tr>${r.map(c => `<td>${esc(c)}</td>`).join('')}</tr>`).join('');
+
+  const flow = [
+    ['Bump version','fap_version in application.fam'],
+    ['Build both','.bin with ESP-IDF, .fap with ufbt'],
+    ['Web flasher','copy the .bin to docs/firmware/, bump manifest.json'],
+    ['Tag','git tag, push the tag'],
+    ['Release','gh release create with both files'],
+  ];
+  document.getElementById('flow').innerHTML = flow.map(([b,s]) => `<div><b>${b}</b><span>${s}</span></div>`).join('');
+
+  const cat = [
+    'Screenshots taken with qFlipper',
+    'A short app README and changelog',
+    'README says it needs the Wi-Fi devboard with this firmware',
+    'Builds cleanly with ufbt on the current release SDK',
+  ];
+  document.getElementById('cat').innerHTML = cat.map(c => `<li>${esc(c)}</li>`).join('');
+
+  const NS = 'http://www.w3.org/2000/svg';
+  document.querySelectorAll('.bars').forEach(g => {
+    const v = g.dataset.v.split(',').map(Number);
+    const meter = g.dataset.kind === 'meter';
+    v.forEach((n, i) => {
+      const x = 127 - (v.length - 1 - i);
+      const h = meter ? Math.max(0, Math.min(15, Math.round((n + 90) * 15 / 60))) : Math.min(14, n);
+      if (!h) return;
+      const r = document.createElementNS(NS, 'rect');
+      r.setAttribute('x', x);
+      r.setAttribute('y', (meter ? 54 : 53) - h);
+      r.setAttribute('width', 1);
+      r.setAttribute('height', h);
+      g.appendChild(r);
+    });
+  });
+
+  document.querySelectorAll('.chan').forEach(g => {
+    const load = Array(14).fill(0);
+    g.dataset.v.split(',').map(p => p.split(':').map(Number)).forEach(([ch, rssi]) => {
+      const w = Math.max(5, Math.min(60, rssi + 95));
+      for (let c = 1; c <= 13; c++) {
+        const d = Math.abs(c - ch);
+        if (d < 5) load[c] += Math.floor(w * (5 - d) / 5);
+      }
+    });
+    const peak = Math.max(1, ...load), mine = Number(g.dataset.mine);
+    const box = (x, y, w, h, frame) => {
+      const r = document.createElementNS(NS, 'rect');
+      Object.entries({x, y, width: w, height: h}).forEach(([k, v]) => r.setAttribute(k, v));
+      if (frame) { r.setAttribute('fill', 'none'); r.setAttribute('stroke', '#140a00'); }
+      g.appendChild(r);
+    };
+    for (let c = 1; c <= 13; c++) {
+      const x = 7 + (c - 1) * 9;
+      let h = Math.floor(load[c] * 32 / peak);
+      if (load[c] && h < 1) h = 1;
+      if (c === mine) { box(x - 0.5, 12.5, 8, 31, true); box(x + 2, 14, 3, 3); }
+      if (h) box(x, 44 - h, 7, h);
+    }
+  });
+
+  update();
+}
+</script>
+</body>
+</html>

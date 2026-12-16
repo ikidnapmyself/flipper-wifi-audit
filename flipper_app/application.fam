@@ -1,0 +1,13 @@
+App(
+    appid="wifi_survey",
+    name="Wi-Fi Survey",
+    apptype=FlipperAppType.EXTERNAL,
+    entry_point="wifi_survey_app",
+    stack_size=4 * 1024,
+    fap_category="GPIO",
+    fap_icon="wifi_survey_10px.png",
+    fap_author="@ikidnapmyself",
+    fap_weburl="https://github.com/ikidnapmyself/flipper-wifi-audit",
+    fap_version="0.2",
+    fap_description="Signal meter, router placement and Wi-Fi security check with the Wi-Fi Devboard",
+)

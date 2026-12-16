@@ -1,0 +1,7 @@
+CONFIG_IDF_TARGET="esp32s2"
+# UART0 (GPIO43/44) is wired to the Flipper. Keep it quiet so only our
+# protocol lines go to the Flipper.
+CONFIG_LOG_DEFAULT_LEVEL_NONE=y
+CONFIG_BOOTLOADER_LOG_LEVEL_NONE=y
+CONFIG_ESP_CONSOLE_NONE=y
+CONFIG_ESP_WIFI_NVS_ENABLED=n

@@ -1,0 +1,487 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Flipper Wi-Fi Audit heatmap</title>
+<meta name="claude:search" content="A browser heatmap for the Flipper Wi-Fi Audit app: drop spots.csv and an optional floor plan, place each room on the plan, and see Wi-Fi signal strength painted across the home. With spots_before.csv it compares two router positions and shows the change per room. Files stay in the browser.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-2 -2 14 14' shape-rendering='crispEdges'%3E%3Crect x='-2' y='-2' width='14' height='14' rx='3' fill='%23ff8200'/%3E%3Cpath d='M2 0h6v1H2zM1 1h1v1H1zM8 1h1v1H8zM0 2h1v1H0zM3 2h4v1H3zM9 2h1v1H9zM2 3h1v1H2zM7 3h1v1H7zM1 4h1v1H1zM4 4h2v1H4zM8 4h1v1H8zM3 5h1v1H3zM6 5h1v1H6zM4 7h2v2H4z' fill='%23140a00'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@600;700&family=Inter:wght@400;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#100b07);--ink:light-dark(#141210,#f4ede4);--mute:light-dark(#5d554c,#b3a99c);--or:#ff8200;--panel:light-dark(#f6f3ef,#1a130d);--line:light-dark(#e2dcd4,#33281d);--focus:light-dark(#b35a00,#ff8200)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif}
+h1,h2{font-family:"Pixelify Sans",Inter,sans-serif;line-height:1.05;margin:0}
+h1{font-size:clamp(26px,3.4vw,36px)}
+h2{font-size:20px;margin:0 0 8px}
+p{margin:0 0 10px;max-width:68ch}
+a{color:inherit}
+code{font:14px "JetBrains Mono",ui-monospace,monospace}
+[hidden]{display:none!important}
+.site{position:sticky;top:0;z-index:5;background:#140a00;color:#ffd8ad;display:flex;flex-wrap:wrap;align-items:center;gap:6px 18px;padding:8px max(4vw,16px)}
+.site a{color:#ffd8ad;text-decoration:none}
+.site .logo{display:flex;align-items:center;gap:8px;font:700 20px "Pixelify Sans",Inter,sans-serif;color:var(--or);padding:6px 4px;border-radius:8px}
+.site .logo svg{width:20px;height:20px}
+.pages{display:flex;flex-wrap:wrap;gap:3px;background:#2b1a08;border-radius:11px;padding:3px}
+.pages a{padding:7px 14px;border-radius:8px;font:600 15px Inter,sans-serif}
+.pages a[aria-current=page]{background:var(--or);color:#140a00}
+.sections{display:flex;flex-wrap:wrap;gap:2px;flex:1 1 auto;padding-left:14px;border-left:1px solid #4a2e10}
+.sections a{padding:7px 10px;border-radius:8px;font:600 14px Inter,sans-serif}
+.site a:hover,.site a:focus-visible{outline:2px solid var(--or);outline-offset:-2px}
+.pages a[aria-current=page]:hover{outline:none}
+@media(max-width:760px){.site{position:static}.sections{border-left:0;padding-left:0}}
+main{display:grid;grid-template-columns:minmax(260px,340px) minmax(0,1fr);gap:clamp(16px,2.5vw,32px);padding:clamp(16px,2.5vw,32px) max(4vw,16px);max-width:1500px;margin:0 auto}
+aside{display:grid;gap:22px;align-content:start}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}
+.note{color:var(--mute);font-size:14px}
+button,.file{font:600 15px Inter,sans-serif;min-height:40px;padding:0 14px;border-radius:10px;border:2px solid var(--ink);background:transparent;color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+button.primary,.file.primary{background:var(--or);border-color:var(--or);color:#140a00}
+button:disabled{opacity:.4;cursor:not-allowed}
+button:focus-visible,.file:focus-within{outline:3px solid var(--focus);outline-offset:2px}
+.file{position:relative}
+.file input{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;opacity:0}
+.actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.actions>*{justify-content:center;text-align:center}
+.actions>:first-child{grid-column:1/-1}
+.privacy{margin:10px 0 0}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.seg{display:inline-flex;border:2px solid var(--ink);border-radius:10px;overflow:hidden}
+.seg button{border:0;border-radius:0;min-height:36px}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{font:600 14px Inter,sans-serif;min-height:34px;padding:0 10px;border-radius:999px;border:2px dashed var(--mute)}
+.chip.placed{border-style:solid;border-color:var(--line);background:var(--bg)}
+.chip[aria-pressed=true]{background:var(--or);border:2px solid var(--or);color:#140a00}
+.chip .x{font-weight:700;margin-left:2px}
+.legend{display:grid;gap:4px;font-size:14px}
+.legend div{display:flex;align-items:center;gap:8px}
+.legend i{width:26px;height:14px;border-radius:3px;flex:none;border:1px solid var(--line)}
+.stagewrap{display:grid;gap:12px;align-content:start}
+.stage{position:relative;width:100%;border-radius:14px;overflow:hidden;border:2px solid var(--line);background-color:var(--panel);background-image:linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px);background-size:40px 40px;touch-action:none;user-select:none}
+.stage.placing{cursor:crosshair;border-color:var(--or)}
+.stage.drag{border-style:dashed;border-color:var(--or)}
+.stage img{position:absolute;inset:0;width:100%;height:100%;object-fit:fill;pointer-events:none}
+.stage canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.empty{position:absolute;inset:0;display:grid;place-content:center;text-align:center;padding:20px;color:var(--mute);pointer-events:none}
+.empty b{font:700 22px "Pixelify Sans",sans-serif;color:var(--ink);display:block;margin-bottom:6px}
+.pin{position:absolute;transform:translate(-50%,-100%);display:flex;flex-direction:column;align-items:center;border:0;padding:0;background:none;color:#140a00;cursor:grab;min-height:0;border-radius:6px}
+.pin span{background:#fff;border:2px solid #140a00;border-radius:6px;padding:1px 6px;font:600 13px Inter,sans-serif;white-space:nowrap;box-shadow:0 1px 3px #0005}
+.pin span b{font-family:"JetBrains Mono",monospace;margin-left:4px}
+.pin::after{content:"";width:10px;height:10px;border-radius:50%;background:#140a00;border:2px solid #fff;margin-top:2px}
+.pin.router span{background:var(--or)}
+.pin.router::after{border-radius:2px;background:var(--or);border-color:#140a00}
+.pin:active{cursor:grabbing}
+.status{font-size:15px;min-height:1.5em}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line)}
+td.n{font-family:"JetBrains Mono",monospace;text-align:right}
+th.n{text-align:right}
+.up{color:light-dark(#0b6b3a,#4fd08a)}.down{color:light-dark(#b2182b,#ff7a6b)}
+@media(max-width:860px){main{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<header class="site">
+  <a class="logo" href="index.html"><svg viewBox="0 0 10 10" shape-rendering="crispEdges" aria-hidden="true"><path d="M2 0h6v1H2zM1 1h1v1H1zM8 1h1v1H8zM0 2h1v1H0zM3 2h4v1H3zM9 2h1v1H9zM2 3h1v1H2zM7 3h1v1H7zM1 4h1v1H1zM4 4h2v1H4zM8 4h1v1H8zM3 5h1v1H3zM6 5h1v1H6zM4 7h2v2H4z" fill="currentColor"/></svg>Flipper Wi-Fi Audit</a>
+  <nav class="pages" aria-label="Pages"><a href="index.html">Setup guide</a><a href="checkup.html">Checkup</a><a href="heatmap.html" aria-current="page">Heatmap</a></nav>
+</header>
+
+<main>
+  <aside>
+    <h1>Wi-Fi heatmap</h1>
+    <section class="box">
+      <h2>1. Load your spots</h2>
+      <p class="note">Plug the Flipper in by USB, close qFlipper and press Read from Flipper (Chrome or Edge). Or load <code>spots.csv</code> and <code>spots_before.csv</code> from <code>apps_data/wifi_survey/</code>.</p>
+      <div class="actions">
+        <button type="button" id="usb" class="primary">Read from Flipper</button>
+        <label class="file">CSV files<input type="file" id="csv" accept=".csv,text/csv" multiple></label>
+        <button type="button" id="sample">Try sample</button>
+      </div>
+      <p class="note privacy">Files stay in this browser. Nothing is uploaded.</p>
+    </section>
+
+    <section class="box">
+      <h2>2. Floor plan, optional</h2>
+      <p class="note">A photo of a sketch works. Without one you get a grid.</p>
+      <div class="row">
+        <label class="file">Plan image<input type="file" id="plan" accept="image/*"></label>
+        <button type="button" id="noplan" disabled>Remove plan</button>
+      </div>
+    </section>
+
+    <section class="box">
+      <h2>3. Place each room</h2>
+      <p class="note">Pick a room, then click where it is. Drag pins to move them, or focus one and use the arrow keys. Add the router to see where it sits.</p>
+      <div class="chips" id="chips"></div>
+    </section>
+
+    <section class="box">
+      <h2>View</h2>
+      <div class="seg" role="group" aria-label="Which run to show">
+        <button type="button" data-view="now" aria-pressed="true">Now</button>
+        <button type="button" data-view="before" aria-pressed="false" disabled>Before</button>
+        <button type="button" data-view="change" aria-pressed="false" disabled>Change</button>
+      </div>
+      <div class="legend" id="legend" style="margin-top:14px"></div>
+      <div class="row" style="margin-top:14px">
+        <button type="button" id="png" disabled>Save PNG</button>
+        <button type="button" id="reset">Clear pins</button>
+      </div>
+    </section>
+  </aside>
+
+  <div class="stagewrap">
+    <div class="stage" id="stage" style="aspect-ratio:16/10">
+      <img id="planimg" alt="" hidden>
+      <canvas id="heat"></canvas>
+      <div class="empty" id="empty"><div><b>Drop spots.csv here</b>or use the buttons on the left. A floor plan image can be dropped too.</div></div>
+    </div>
+    <div class="status" id="status" role="status" aria-live="polite"></div>
+    <div id="tablebox"></div>
+  </div>
+</main>
+
+<script src="flipper-serial.js"></script>
+<script>
+(() => {
+'use strict';
+const KEY = 'fwa-heatmap-v1';
+const $ = id => document.getElementById(id);
+const stage = $('stage'), canvas = $('heat'), planImg = $('planimg');
+const BANDS = [
+  {min:-50, label:'Excellent', range:'-50 and up', c:[26,152,80]},
+  {min:-60, label:'Good', range:'-60 to -50', c:[145,207,96]},
+  {min:-67, label:'Fair', range:'-67 to -60', c:[254,224,139]},
+  {min:-75, label:'Weak', range:'-75 to -67', c:[252,141,89]},
+  {min:-999, label:'Very weak', range:'below -75', c:[215,48,39]},
+];
+const DELTA = [
+  {min:8, label:'Much better', range:'+8 dB or more', c:[33,102,172]},
+  {min:3, label:'Better', range:'+3 to +8', c:[103,169,207]},
+  {min:-3, label:'About the same', range:'within 3 dB', c:[240,240,240]},
+  {min:-8, label:'Worse', range:'-3 to -8', c:[239,138,98]},
+  {min:-999, label:'Much worse', range:'-8 dB or less', c:[178,24,43]},
+];
+const SAMPLE_NOW = 'spot,ssid,avg_dbm,min_dbm,max_dbm\nLiving room,HomeNet,-44,-47,-41\nKitchen,HomeNet,-58,-61,-55\nHall,HomeNet,-55,-58,-52\nBedroom,HomeNet,-66,-69,-63\nOffice,HomeNet,-71,-74,-68\nBathroom,HomeNet,-63,-66,-60\n';
+const SAMPLE_BEFORE = 'spot,ssid,avg_dbm,min_dbm,max_dbm\nLiving room,HomeNet,-62,-65,-59\nKitchen,HomeNet,-49,-52,-46\nHall,HomeNet,-64,-67,-61\nBedroom,HomeNet,-80,-83,-77\nOffice,HomeNet,-84,-87,-81\nBathroom,HomeNet,-74,-77,-71\n';
+const SAMPLE_POS = {'Living room':{x:.24,y:.3},'Kitchen':{x:.2,y:.76},'Hall':{x:.5,y:.52},'Bedroom':{x:.8,y:.27},'Office':{x:.84,y:.75},'Bathroom':{x:.55,y:.82},'Router':{x:.3,y:.42}};
+
+let saved = {};
+try { saved = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { saved = {}; }
+const state = {now:null, before:null, view:'now', pos:saved.pos || {}, placing:null};
+const persist = () => { try { localStorage.setItem(KEY, JSON.stringify({pos:state.pos})); } catch {} };
+
+function parseCsv(text) {
+  const rooms = new Map();
+  for (const raw of text.split(/\r?\n/)) {
+    const line = raw.trim();
+    if (!line) continue;
+    const first = line.indexOf(',');
+    const parts = line.split(',');
+    if (first < 0 || parts.length < 5) continue;
+    const [avg, min, max] = parts.slice(-3).map(Number);
+    const name = line.slice(0, first);
+    if (!Number.isFinite(avg) || avg === 0 || name === 'spot') continue;
+    rooms.set(name, {name, ssid: parts.slice(1, -3).join(','), avg, min, max});
+  }
+  return rooms;
+}
+
+function roomNames() {
+  const names = new Set();
+  for (const set of [state.now, state.before]) if (set) for (const k of set.keys()) names.add(k);
+  return [...names];
+}
+
+function valueOf(name) {
+  const n = state.now?.get(name)?.avg, b = state.before?.get(name)?.avg;
+  if (state.view === 'now') return n;
+  if (state.view === 'before') return b;
+  return n !== undefined && b !== undefined ? n - b : undefined;
+}
+
+const bandOf = v => (state.view === 'change' ? DELTA : BANDS).find(b => v >= b.min);
+const fmt = v => state.view === 'change' ? (v > 0 ? '+' : '') + v : String(v);
+
+function points() {
+  return roomNames().filter(n => state.pos[n] && valueOf(n) !== undefined)
+    .map(n => ({name:n, x:state.pos[n].x, y:state.pos[n].y, v:valueOf(n)}));
+}
+
+function paint(ctx, W, H) {
+  const pts = points();
+  ctx.clearRect(0, 0, W, H);
+  if (!pts.length) return;
+  const step = Math.max(4, Math.round(W / 160));
+  const cols = Math.ceil(W / step), rows = Math.ceil(H / step);
+  const small = document.createElement('canvas');
+  small.width = cols; small.height = rows;
+  const sctx = small.getContext('2d');
+  const img = sctx.createImageData(cols, rows);
+  const reach = 0.28 * Math.hypot(W, H);
+  const over = planImg.hidden ? 0.82 : 0.6;
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      const x = (c + .5) * step, y = (r + .5) * step;
+      let num = 0, den = 0, near = Infinity, exact = null;
+      for (const p of pts) {
+        const d2 = (x - p.x * W) ** 2 + (y - p.y * H) ** 2;
+        if (d2 < 1) { exact = p.v; near = 0; break; }
+        const w = 1 / d2;
+        num += w * p.v; den += w;
+        near = Math.min(near, Math.sqrt(d2));
+      }
+      const v = exact ?? num / den;
+      const fade = Math.max(0.12, Math.min(1, 1.25 - near / reach));
+      const col = bandOf(v).c, i = (r * cols + c) * 4;
+      img.data[i] = col[0]; img.data[i + 1] = col[1]; img.data[i + 2] = col[2];
+      img.data[i + 3] = Math.round(255 * over * fade);
+    }
+  }
+  sctx.putImageData(img, 0, 0);
+  ctx.imageSmoothingEnabled = true;
+  ctx.drawImage(small, 0, 0, W, H);
+}
+
+let raf = 0;
+function render() {
+  cancelAnimationFrame(raf);
+  raf = requestAnimationFrame(() => {
+    const W = stage.clientWidth, H = stage.clientHeight, dpr = devicePixelRatio || 1;
+    canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
+    const ctx = canvas.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    paint(ctx, W, H);
+    drawPins();
+  });
+}
+
+function drawPins() {
+  stage.querySelectorAll('.pin').forEach(p => p.remove());
+  const names = roomNames();
+  for (const name of [...names, ...(names.length ? ['Router'] : [])]) {
+    const pos = state.pos[name];
+    if (!pos) continue;
+    const v = name === 'Router' ? undefined : valueOf(name);
+    const pin = document.createElement('button');
+    pin.type = 'button';
+    pin.className = 'pin' + (name === 'Router' ? ' router' : '');
+    pin.style.left = pos.x * 100 + '%';
+    pin.style.top = pos.y * 100 + '%';
+    pin.dataset.name = name;
+    pin.setAttribute('aria-label', `${name}${v !== undefined ? ', ' + fmt(v) + ' dB' + (state.view === 'change' ? '' : 'm') : ''}. Drag or use arrow keys to move.`);
+    const label = document.createElement('span');
+    label.textContent = name;
+    if (v !== undefined) { const b = document.createElement('b'); b.textContent = fmt(v); label.appendChild(b); }
+    pin.appendChild(label);
+    stage.appendChild(pin);
+  }
+}
+
+function drawChips() {
+  const box = $('chips');
+  box.replaceChildren();
+  const names = roomNames();
+  if (!names.length) { box.innerHTML = '<span class="note">Load a CSV first.</span>'; return; }
+  for (const name of [...names, 'Router']) {
+    const chip = document.createElement('button');
+    chip.type = 'button';
+    chip.className = 'chip' + (state.pos[name] ? ' placed' : '');
+    chip.setAttribute('aria-pressed', String(state.placing === name));
+    chip.textContent = (state.pos[name] ? '✓ ' : '') + name;
+    if (state.pos[name]) chip.title = 'Placed. Click to place it again.';
+    chip.addEventListener('click', () => {
+      state.placing = state.placing === name ? null : name;
+      stage.classList.toggle('placing', !!state.placing);
+      say(state.placing ? `Click on the plan where ${name} is.` : '');
+      drawChips();
+    });
+    box.appendChild(chip);
+  }
+}
+
+function drawLegend() {
+  const set = state.view === 'change' ? DELTA : BANDS;
+  $('legend').replaceChildren(...set.map(b => {
+    const d = document.createElement('div');
+    d.innerHTML = `<i style="background:rgb(${b.c})"></i><span><b>${b.label}</b> <span class="note">${b.range}</span></span>`;
+    return d;
+  }));
+}
+
+function drawTable() {
+  const names = roomNames();
+  if (!names.length) { $('tablebox').replaceChildren(); return; }
+  const both = state.now && state.before;
+  const rows = names.map(n => {
+    const a = state.now?.get(n)?.avg, b = state.before?.get(n)?.avg;
+    const d = a !== undefined && b !== undefined ? a - b : undefined;
+    const q = a !== undefined ? BANDS.find(x => a >= x.min).label : '';
+    return `<tr><td>${esc(n)}</td>${both ? `<td class="n">${b ?? ''}</td>` : ''}<td class="n">${a ?? ''}</td><td>${q}</td>${both ? `<td class="n ${d >= 3 ? 'up' : d <= -3 ? 'down' : ''}">${d === undefined ? '' : (d > 0 ? '+' : '') + d}</td>` : ''}</tr>`;
+  }).join('');
+  $('tablebox').innerHTML = `<div class="box" style="overflow-x:auto"><table><thead><tr><th>Room</th>${both ? '<th class="n">Before</th>' : ''}<th class="n">Now dBm</th><th>Quality</th>${both ? '<th class="n">Change</th>' : ''}</tr></thead><tbody>${rows}</tbody></table></div>`;
+}
+
+const esc = s => s.replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const say = t => { $('status').textContent = t; };
+
+function refresh() {
+  const has = roomNames().length > 0;
+  $('empty').hidden = has || !planImg.hidden;
+  document.querySelector('[data-view=before]').disabled = !state.before;
+  document.querySelector('[data-view=change]').disabled = !(state.now && state.before);
+  document.querySelector('[data-view=now]').disabled = !state.now;
+  if ((state.view === 'now' && !state.now) || (state.view !== 'now' && !state.before)) setView(state.now ? 'now' : 'before', true);
+  $('png').disabled = !points().length;
+  const missing = roomNames().filter(n => !state.pos[n]).length;
+  if (has && !state.placing) say(missing ? `${missing} room${missing > 1 ? 's' : ''} still to place.` : 'All rooms placed.');
+  drawChips(); drawLegend(); drawTable(); render();
+}
+
+function setView(v, quiet) {
+  state.view = v;
+  document.querySelectorAll('[data-view]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.view === v)));
+  if (!quiet) refresh();
+}
+
+async function loadFiles(files) {
+  for (const f of files) {
+    if (f.type.startsWith('image/')) { setPlan(f); continue; }
+    if (!/\.csv$/i.test(f.name) && f.type !== 'text/csv') continue;
+    const rooms = parseCsv(await f.text());
+    if (!rooms.size) { say(`${f.name} has no readable rows.`); continue; }
+    if (/before/i.test(f.name)) state.before = rooms; else state.now = rooms;
+  }
+  refresh();
+}
+
+function setPlan(file) {
+  const url = URL.createObjectURL(file);
+  planImg.onload = () => {
+    stage.style.aspectRatio = `${planImg.naturalWidth}/${planImg.naturalHeight}`;
+    planImg.hidden = false;
+    $('noplan').disabled = false;
+    refresh();
+  };
+  planImg.src = url;
+}
+
+$('csv').addEventListener('change', e => loadFiles(e.target.files));
+$('plan').addEventListener('change', e => e.target.files[0] && setPlan(e.target.files[0]));
+$('noplan').addEventListener('click', () => {
+  planImg.hidden = true; planImg.removeAttribute('src');
+  stage.style.aspectRatio = '16/10';
+  $('noplan').disabled = true;
+  refresh();
+});
+$('usb').addEventListener('click', async () => {
+  const btn = $('usb');
+  btn.disabled = true;
+  try {
+    const got = await FlipperSerial.readFiles(['spots.csv', 'spots_before.csv'], say);
+    if (got['spots.csv']) state.now = parseCsv(got['spots.csv']);
+    if (got['spots_before.csv']) state.before = parseCsv(got['spots_before.csv']);
+    if (!got['spots.csv'] && !got['spots_before.csv']) say('Connected, but no spots yet. Save some with the signal meter first.');
+    refresh();
+  } catch (e) {
+    say(e.name === 'NotFoundError' ? '' : e.message);
+  } finally { btn.disabled = !FlipperSerial.supported(); }
+});
+if (!FlipperSerial.supported()) $('usb').disabled = true;
+$('sample').addEventListener('click', () => {
+  state.now = parseCsv(SAMPLE_NOW);
+  state.before = parseCsv(SAMPLE_BEFORE);
+  for (const [k, v] of Object.entries(SAMPLE_POS)) if (!state.pos[k]) state.pos[k] = v;
+  persist();
+  refresh();
+});
+$('reset').addEventListener('click', () => { state.pos = {}; persist(); refresh(); });
+document.querySelectorAll('[data-view]').forEach(b => b.addEventListener('click', () => setView(b.dataset.view)));
+
+function rel(e) {
+  const r = stage.getBoundingClientRect();
+  return {x: Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)), y: Math.min(1, Math.max(0, (e.clientY - r.top) / r.height))};
+}
+
+let drag = null;
+stage.addEventListener('pointerdown', e => {
+  const pin = e.target.closest('.pin');
+  if (pin) {
+    drag = {name: pin.dataset.name, id: e.pointerId};
+    stage.setPointerCapture(e.pointerId);
+    return;
+  }
+  if (state.placing) {
+    state.pos[state.placing] = rel(e);
+    const next = roomNames().find(n => !state.pos[n]);
+    state.placing = next || null;
+    stage.classList.toggle('placing', !!next);
+    persist();
+    refresh();
+    if (next) say(`Now click where ${next} is.`);
+  }
+});
+stage.addEventListener('pointermove', e => {
+  if (!drag || e.pointerId !== drag.id) return;
+  state.pos[drag.name] = rel(e);
+  render();
+});
+const endDrag = () => { if (drag) { drag = null; persist(); refresh(); } };
+stage.addEventListener('pointerup', endDrag);
+stage.addEventListener('pointercancel', endDrag);
+stage.addEventListener('keydown', e => {
+  const pin = e.target.closest('.pin');
+  const d = {ArrowLeft:[-1,0], ArrowRight:[1,0], ArrowUp:[0,-1], ArrowDown:[0,1]}[e.key];
+  if (!pin || !d) return;
+  e.preventDefault();
+  const s = e.shiftKey ? 0.05 : 0.01, p = state.pos[pin.dataset.name];
+  p.x = Math.min(1, Math.max(0, p.x + d[0] * s));
+  p.y = Math.min(1, Math.max(0, p.y + d[1] * s));
+  persist();
+  render();
+  requestAnimationFrame(() => requestAnimationFrame(() => stage.querySelector(`.pin[data-name="${CSS.escape(pin.dataset.name)}"]`)?.focus()));
+});
+
+['dragenter', 'dragover'].forEach(t => document.addEventListener(t, e => { e.preventDefault(); stage.classList.add('drag'); }));
+['dragleave', 'drop'].forEach(t => document.addEventListener(t, e => { e.preventDefault(); if (t === 'drop' || !e.relatedTarget) stage.classList.remove('drag'); }));
+document.addEventListener('drop', e => loadFiles(e.dataTransfer.files));
+
+$('png').addEventListener('click', () => {
+  const W = Math.max(1200, stage.clientWidth), H = Math.round(W * stage.clientHeight / stage.clientWidth);
+  const out = document.createElement('canvas');
+  out.width = W; out.height = H;
+  const ctx = out.getContext('2d');
+  ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, W, H);
+  if (!planImg.hidden) ctx.drawImage(planImg, 0, 0, W, H);
+  paint(ctx, W, H);
+  ctx.font = '600 22px Inter, sans-serif';
+  ctx.textBaseline = 'middle';
+  for (const name of [...roomNames(), 'Router']) {
+    const p = state.pos[name];
+    if (!p) continue;
+    const v = name === 'Router' ? undefined : valueOf(name);
+    const text = v === undefined ? name : `${name}  ${fmt(v)}`;
+    const x = p.x * W, y = p.y * H, tw = ctx.measureText(text).width;
+    ctx.fillStyle = name === 'Router' ? '#ff8200' : '#140a00';
+    ctx.beginPath(); ctx.arc(x, y, 8, 0, 7); ctx.fill();
+    ctx.fillStyle = name === 'Router' ? '#ff8200' : '#ffffff';
+    ctx.strokeStyle = '#140a00'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.roundRect(x - tw / 2 - 10, y - 50, tw + 20, 34, 8); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#140a00'; ctx.fillText(text, x - tw / 2, y - 33);
+  }
+  const a = document.createElement('a');
+  a.download = `wifi-heatmap-${state.view}.png`;
+  a.href = out.toDataURL('image/png');
+  a.click();
+});
+
+new ResizeObserver(render).observe(stage);
+if (new URLSearchParams(location.search).has('sample')) $('sample').click();
+const v = new URLSearchParams(location.search).get('view');
+if (v) setView(v);
+refresh();
+})();
+</script>
+</body>
+</html>

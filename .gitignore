@@ -1,0 +1,10 @@
+.DS_Store
+.idea/
+.vscode/
+
+esp32_firmware/build/
+esp32_firmware/sdkconfig
+esp32_firmware/sdkconfig.old
+esp32_firmware/managed_components/
+
+flipper_app/dist/

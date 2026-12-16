@@ -1,0 +1,430 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Flipper Wi-Fi Audit checkup</title>
+<meta name="claude:search" content="A browser checkup dashboard for the Flipper Wi-Fi Audit app: drop the files the app writes (report.txt, scan.csv, spots.csv, deauth_log.csv, twin_log.csv) and see security grades with a combined to-do list, room coverage, deauth attacks over time, evil-twin finds and channel crowding on one page. Files stay in the browser.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-2 -2 14 14' shape-rendering='crispEdges'%3E%3Crect x='-2' y='-2' width='14' height='14' rx='3' fill='%23ff8200'/%3E%3Cpath d='M2 0h6v1H2zM1 1h1v1H1zM8 1h1v1H8zM0 2h1v1H0zM3 2h4v1H3zM9 2h1v1H9zM2 3h1v1H2zM7 3h1v1H7zM1 4h1v1H1zM4 4h2v1H4zM8 4h1v1H8zM3 5h1v1H3zM6 5h1v1H6zM4 7h2v2H4z' fill='%23140a00'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@600;700&family=Inter:wght@400;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#100b07);--ink:light-dark(#141210,#f4ede4);--mute:light-dark(#5d554c,#b3a99c);--or:#ff8200;--panel:light-dark(#f6f3ef,#1a130d);--line:light-dark(#e2dcd4,#33281d);--focus:light-dark(#b35a00,#ff8200);--good:light-dark(#0b6b3a,#4fd08a);--bad:light-dark(#b2182b,#ff7a6b)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif}
+h1,h2,h3{font-family:"Pixelify Sans",Inter,sans-serif;line-height:1.05;margin:0}
+h1{font-size:clamp(26px,3.4vw,36px)}
+h2{font-size:clamp(24px,2.6vw,30px);margin-bottom:6px}
+h3{font-size:20px;margin-bottom:4px}
+p{margin:0 0 10px;max-width:72ch}
+a{color:inherit}
+code{font:14px "JetBrains Mono",ui-monospace,monospace}
+[hidden]{display:none!important}
+.site{position:sticky;top:0;z-index:5;background:#140a00;color:#ffd8ad;display:flex;flex-wrap:wrap;align-items:center;gap:6px 18px;padding:8px max(4vw,16px)}
+.site a{color:#ffd8ad;text-decoration:none}
+.site .logo{display:flex;align-items:center;gap:8px;font:700 20px "Pixelify Sans",Inter,sans-serif;color:var(--or);padding:6px 4px;border-radius:8px}
+.site .logo svg{width:20px;height:20px}
+.pages{display:flex;flex-wrap:wrap;gap:3px;background:#2b1a08;border-radius:11px;padding:3px}
+.pages a{padding:7px 14px;border-radius:8px;font:600 15px Inter,sans-serif}
+.pages a[aria-current=page]{background:var(--or);color:#140a00}
+.sections{display:flex;flex-wrap:wrap;gap:2px;flex:1 1 auto;padding-left:14px;border-left:1px solid #4a2e10}
+.sections a{padding:7px 10px;border-radius:8px;font:600 14px Inter,sans-serif}
+.site a:hover,.site a:focus-visible{outline:2px solid var(--or);outline-offset:-2px}
+.pages a[aria-current=page]:hover{outline:none}
+@media(max-width:760px){.site{position:static}.sections{border-left:0;padding-left:0}}
+main{max-width:1280px;margin:0 auto;padding:clamp(16px,2.5vw,32px) max(4vw,16px);display:grid;gap:clamp(28px,4vw,48px)}
+section{scroll-margin-top:110px}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:clamp(14px,2vw,20px)}
+.note{color:var(--mute);font-size:14px}
+button,.file{font:600 15px Inter,sans-serif;min-height:42px;padding:0 16px;border-radius:10px;border:2px solid var(--ink);background:transparent;color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;gap:6px;position:relative}
+button.primary,.file.primary{background:var(--or);border-color:var(--or);color:#140a00}
+button:disabled{opacity:.4;cursor:not-allowed}
+button:focus-visible,.file:focus-within{outline:3px solid var(--focus);outline-offset:2px}
+.file input{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;opacity:0}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.drop{border:2px dashed var(--mute);border-radius:14px;padding:clamp(16px,2.5vw,28px);display:grid;gap:14px}
+.drop.drag{border-color:var(--or);background:color-mix(in srgb,var(--or) 10%,transparent)}
+.files{display:flex;flex-wrap:wrap;gap:6px}
+.files span{font:600 13px "JetBrains Mono",monospace;padding:4px 10px;border-radius:999px;border:1px solid var(--line);color:var(--mute)}
+.files span.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;display:grid;gap:2px;text-decoration:none}
+.card:hover,.card:focus-visible{outline:2px solid var(--or)}
+.card small{font-weight:600;color:var(--mute)}
+.card b{font:800 clamp(28px,3vw,38px) Inter,sans-serif;letter-spacing:-.02em;line-height:1.1}
+.card span{font-size:14px}
+.badge{display:inline-block;font:700 12px "JetBrains Mono",monospace;border-radius:4px;padding:1px 6px;min-width:44px;text-align:center;flex:none}
+.CRIT{background:#b2182b;color:#fff}.HIGH{background:#d6452a;color:#fff}.MED{background:#f08a24;color:#140a00}.LOW{background:#f6d04d;color:#140a00}.INFO{background:#8a8279;color:#fff}.CHK{background:#2f6db5;color:#fff}.OK{background:#1a9850;color:#fff}.Q{background:#8a8279;color:#fff}
+.todo{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.todo li{display:flex;gap:10px;align-items:baseline;padding:10px 12px;border-radius:10px;background:var(--panel);border:1px solid var(--line)}
+.todo li em{font-style:normal;color:var(--mute);font-size:14px;margin-left:auto;white-space:nowrap}
+.nets{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:14px}
+.net{display:grid;gap:10px}
+.nethead{display:flex;gap:14px;align-items:center}
+.grade{font:800 40px Inter,sans-serif;width:64px;height:64px;border-radius:12px;display:grid;place-items:center;flex:none;color:#140a00}
+.gA{background:#1a9850;color:#fff}.gB{background:#91cf60}.gC{background:#fee08b}.gD{background:#fc8d59}.gF{background:#d73027;color:#fff}
+.meter{height:8px;border-radius:4px;background:var(--line);overflow:hidden}
+.meter i{display:block;height:100%;background:var(--ink)}
+.finds{list-style:none;margin:0;padding:0;display:grid;gap:6px;font-size:15px}
+.finds li{display:flex;gap:8px;align-items:baseline}
+.kv{font:14px "JetBrains Mono",monospace;color:var(--mute);overflow-wrap:anywhere}
+.rooms{display:grid;gap:6px}
+.room{display:grid;grid-template-columns:minmax(90px,160px) minmax(0,1fr) 150px;gap:10px;align-items:center;font-size:15px}
+.track{height:20px;background:var(--line);border-radius:5px;position:relative;overflow:hidden}
+.track i{position:absolute;inset:0 auto 0 0;border-radius:5px}
+.track s{position:absolute;top:2px;bottom:2px;width:3px;background:var(--ink);opacity:.55;text-decoration:none}
+.delta{font:600 14px "JetBrains Mono",monospace;text-align:right}
+.up{color:var(--good)}.down{color:var(--bad)}
+svg.chart{width:100%;height:auto;display:block}
+svg.chart text{fill:var(--ink);font:12px Inter,sans-serif}
+svg.chart .ax{stroke:var(--mute)}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+td.n,th.n{text-align:right}
+td.n{font-family:"JetBrains Mono",monospace}
+.scroll{overflow-x:auto}
+.empty{color:var(--mute);border:1px dashed var(--line);border-radius:12px;padding:14px}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px;margin-top:8px}
+.legend span{display:flex;align-items:center;gap:6px}
+.legend i{width:16px;height:12px;border-radius:3px}
+.two{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:16px}
+@media(max-width:860px){.two{grid-template-columns:minmax(0,1fr)}.room{grid-template-columns:minmax(80px,120px) minmax(0,1fr) 110px}}
+</style>
+</head>
+<body>
+<header class="site">
+  <a class="logo" href="index.html"><svg viewBox="0 0 10 10" shape-rendering="crispEdges" aria-hidden="true"><path d="M2 0h6v1H2zM1 1h1v1H1zM8 1h1v1H8zM0 2h1v1H0zM3 2h4v1H3zM9 2h1v1H9zM2 3h1v1H2zM7 3h1v1H7zM1 4h1v1H1zM4 4h2v1H4zM8 4h1v1H8zM3 5h1v1H3zM6 5h1v1H6zM4 7h2v2H4z" fill="currentColor"/></svg>Flipper Wi-Fi Audit</a>
+  <nav class="pages" aria-label="Pages"><a href="index.html">Setup guide</a><a href="checkup.html" aria-current="page">Checkup</a><a href="heatmap.html">Heatmap</a></nav>
+  <nav class="sections" aria-label="Sections on this page"><a href="#todo">To do</a><a href="#security">Security</a><a href="#coverage">Coverage</a><a href="#deauth">Deauth</a><a href="#twins">Twins</a><a href="#channels">Channels</a></nav>
+</header>
+
+<main>
+  <section aria-labelledby="load-h">
+    <div class="drop" id="drop">
+      <div>
+        <h1 style="margin-bottom:10px">Wi-Fi checkup</h1>
+        <h2 id="load-h">Load the app's files</h2>
+        <p>Plug the Flipper in with USB, close qFlipper, and press <b>Read from Flipper</b>. Or copy <code>SD Card/apps_data/wifi_survey/</code> off it with qFlipper and drop the files here. Any subset works, and each section says which file it needs.</p>
+      </div>
+      <div class="row">
+        <button type="button" id="usb" class="primary">Read from Flipper</button>
+        <label class="file">Choose files<input type="file" id="pick" multiple accept=".csv,.txt,text/csv,text/plain"></label>
+        <button type="button" id="sample">Try sample</button>
+        <button type="button" id="clear">Clear</button>
+      </div>
+      <div class="files" id="files" aria-label="Files loaded"></div>
+      <div id="usbstatus" role="status" aria-live="polite" class="note"></div>
+      <p class="note" style="margin:0">Files stay in this browser. Nothing is uploaded.</p>
+    </div>
+  </section>
+
+  <section aria-label="Summary"><div class="cards" id="cards"></div></section>
+
+  <section id="todo" aria-labelledby="todo-h">
+    <h2 id="todo-h">To do</h2>
+    <p class="note">Every finding from every network, worst first. From <code>report.txt</code>, written by Security check.</p>
+    <div id="todo-body"></div>
+  </section>
+
+  <section id="security" aria-labelledby="sec-h">
+    <h2 id="sec-h">Security</h2>
+    <div id="sec-body"></div>
+  </section>
+
+  <section id="coverage" aria-labelledby="cov-h">
+    <h2 id="cov-h">Coverage</h2>
+    <p class="note">Each room's average signal from <code>spots.csv</code>, with <code>spots_before.csv</code> as a marker and change when present. <a href="heatmap.html">Open the heatmap</a> to see it on a floor plan.</p>
+    <div id="cov-body"></div>
+  </section>
+
+  <section id="deauth" aria-labelledby="de-h">
+    <h2 id="de-h">Deauth attacks</h2>
+    <p class="note">Alarms from Deauth guard in <code>deauth_log.csv</code>. Each row is one attack starting.</p>
+    <div id="de-body"></div>
+  </section>
+
+  <section id="twins" aria-labelledby="tw-h">
+    <h2 id="tw-h">Evil twins</h2>
+    <p class="note">Finds from Evil-twin watch in <code>twin_log.csv</code>.</p>
+    <div id="tw-body"></div>
+  </section>
+
+  <section id="channels" aria-labelledby="ch-h">
+    <h2 id="ch-h">Channels and neighbours</h2>
+    <p class="note">The last scan, from <code>scan.csv</code>. Same formula as the Flipper's channel chart: a neighbour loads its own channel and, less and less, four on each side. Stronger neighbours count more.</p>
+    <div id="ch-body"></div>
+  </section>
+</main>
+
+<script src="flipper-serial.js"></script>
+<script>
+(() => {
+'use strict';
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const SEV = ['CRIT','HIGH','MED','LOW','CHK','INFO','?','OK'];
+const SEV_TEXT = {CRIT:'Fix today', HIGH:'Fix soon', MED:'Worth fixing', LOW:'Minor', CHK:'Check yourself', INFO:'Good to know', '?':'Not checked', OK:'Already good'};
+const BANDS = [
+  {min:-50, label:'Excellent', c:'#1a9850'}, {min:-60, label:'Good', c:'#91cf60'},
+  {min:-67, label:'Fair', c:'#fee08b'}, {min:-75, label:'Weak', c:'#fc8d59'}, {min:-999, label:'Very weak', c:'#d73027'},
+];
+const band = v => BANDS.find(b => v >= b.min);
+const FILES = ['report.txt','scan.csv','spots.csv','spots_before.csv','deauth_log.csv','twin_log.csv'];
+const data = {};
+
+const lines = t => t.split(/\r?\n/).map(l => l.trimEnd()).filter(Boolean);
+
+function parseReport(t) {
+  const nets = [], manual = [];
+  let cur = null, mode = null;
+  for (const raw of t.split(/\r?\n/)) {
+    const l = raw.trimEnd();
+    if (l.startsWith('= Router placement')) { mode = 'stop'; cur = null; continue; }
+    if (mode === 'stop') continue;
+    if (l.startsWith('# ')) {
+      const name = l.slice(2);
+      if (/^Check by hand/i.test(name)) { mode = 'manual'; cur = null; continue; }
+      cur = {ssid:name, finds:[], rows:[]}; nets.push(cur); mode = 'net'; continue;
+    }
+    if (mode === 'manual' && l.startsWith('- ')) { manual.push(l.slice(2)); continue; }
+    if (!cur || mode !== 'net' || !l) continue;
+    let m;
+    if ((m = l.match(/^= Grade (\S+)\t(-?\d+)\/100/))) { cur.grade = m[1]; cur.score = +m[2]; continue; }
+    if ((m = l.match(/^\[([A-Z?]+)\] (.*)$/))) { cur.finds.push({sev:m[1], text:m[2]}); continue; }
+    if (/^([0-9a-f]{2}:){5}[0-9a-f]{2}$/i.test(l)) { cur.bssid = l; continue; }
+    if (l.includes('\t')) { cur.rows.push(l.split('\t')); continue; }
+  }
+  return {nets: nets.filter(n => n.grade), manual};
+}
+
+function parseSpots(t) {
+  const out = [];
+  for (const l of lines(t)) {
+    const p = l.split(','), first = l.indexOf(',');
+    if (p.length < 5 || first < 0) continue;
+    const [avg, min, max] = p.slice(-3).map(Number);
+    const name = l.slice(0, first);
+    if (!Number.isFinite(avg) || !avg || name === 'spot') continue;
+    out.push({name, avg, min, max});
+  }
+  return out;
+}
+
+function parseTail(t, fixedTail) {
+  return lines(t).slice(1).map(l => {
+    const p = l.split(',');
+    return p.length < fixedTail + 2 ? null : {time:p[0], ssid:p.slice(1, -fixedTail).join(','), tail:p.slice(-fixedTail)};
+  }).filter(Boolean);
+}
+const parseDeauth = t => parseTail(t, 6).map(r => ({time:r.time, ssid:r.ssid, bssid:r.tail[0], ch:+r.tail[1], fps:+r.tail[2], unprot:+r.tail[3], rssi:+r.tail[4], reason:+r.tail[5]}));
+const parseTwins = t => parseTail(t, 5).map(r => ({time:r.time, ssid:r.ssid, kind:r.tail[0], bssid:r.tail[1], ch:+r.tail[2], rssi:+r.tail[3], auth:r.tail[4]}));
+function parseScan(t) {
+  return lines(t).slice(1).map(l => {
+    const p = l.split(',');
+    if (p.length < 7) return null;
+    return {bssid:p[0], ch:+p[1], rssi:+p[2], auth:p[3], wps:p[4] === '1', mine:p[5] === '1', ssid:p.slice(6).join(',')};
+  }).filter(r => r && r.ch >= 1 && r.ch <= 14);
+}
+
+function kindOf(name, text) {
+  const n = name.toLowerCase();
+  if (FILES.includes(n)) return n;
+  const head = text.slice(0, 80);
+  if (head.startsWith('= Wi-Fi security report') || head.startsWith('= Router placement')) return 'report.txt';
+  if (head.startsWith('bssid,ch,rssi')) return 'scan.csv';
+  if (head.startsWith('time,ssid,bssid')) return 'deauth_log.csv';
+  if (head.startsWith('time,ssid,kind')) return 'twin_log.csv';
+  if (head.startsWith('spot,ssid')) return /before/.test(n) ? 'spots_before.csv' : 'spots.csv';
+  return null;
+}
+
+function load(name, text) {
+  const k = kindOf(name, text);
+  if (!k) return false;
+  data[k] = text;
+  return true;
+}
+
+async function loadFiles(list) {
+  let skipped = 0;
+  for (const f of list) if (!load(f.name, await f.text())) skipped++;
+  render();
+  if (skipped) $('files').insertAdjacentHTML('beforeend', `<span>${skipped} other file${skipped > 1 ? 's' : ''} skipped</span>`);
+}
+
+const card = (href, label, big, sub, color) =>
+  `<a class="card" href="#${href}"><small>${label}</small><b${color ? ` style="color:${color}"` : ''}>${big}</b><span>${sub}</span></a>`;
+const empty = file => `<div class="empty">Drop <code>${file}</code> to fill this section.</div>`;
+
+function render() {
+  $('files').innerHTML = FILES.map(f => `<span class="${data[f] ? 'on' : ''}">${data[f] ? '✓ ' : ''}${f}</span>`).join('');
+  const rep = data['report.txt'] ? parseReport(data['report.txt']) : null;
+  const spots = data['spots.csv'] ? parseSpots(data['spots.csv']) : null;
+  const before = data['spots_before.csv'] ? parseSpots(data['spots_before.csv']) : null;
+  const deauth = data['deauth_log.csv'] ? parseDeauth(data['deauth_log.csv']) : null;
+  const twins = data['twin_log.csv'] ? parseTwins(data['twin_log.csv']) : null;
+  const scan = data['scan.csv'] ? parseScan(data['scan.csv']) : null;
+  const chan = scan ? channels(scan) : null;
+
+  const cards = [];
+  if (rep && rep.nets.length) {
+    const worst = rep.nets.reduce((a, b) => (b.score < a.score ? b : a));
+    const todo = rep.nets.flatMap(n => n.finds).filter(f => ['CRIT','HIGH','MED'].includes(f.sev)).length;
+    cards.push(card('security', 'Security', `Grade ${esc(worst.grade)}`, `${rep.nets.length > 1 ? 'Weakest: ' + esc(worst.ssid) + '. ' : ''}${todo} thing${todo === 1 ? '' : 's'} to fix`));
+  }
+  if (spots && spots.length) {
+    const weak = spots.filter(s => s.avg < -67).length;
+    cards.push(card('coverage', 'Coverage', `${spots.length - weak}/${spots.length}`, weak ? `rooms fair or better. ${weak} weak` : 'rooms fair or better'));
+  }
+  if (deauth) cards.push(card('deauth', 'Deauth attacks', deauth.length, deauth.length ? `last ${esc(deauth.at(-1).time)}` : 'none logged', deauth.length ? 'var(--bad)' : 'var(--good)'));
+  if (twins) {
+    const serious = twins.filter(t => /open copy|cloned/.test(t.kind)).length;
+    cards.push(card('twins', 'Evil twins', serious, `serious, ${twins.length - serious} to check`, serious ? 'var(--bad)' : 'var(--good)'));
+  }
+  if (chan && chan.mine) cards.push(card('channels', 'Channel', `ch${chan.mine}`, chan.move ? `busy. Try ch${chan.best}` : 'fine as it is', chan.move ? 'var(--bad)' : null));
+  $('cards').innerHTML = cards.join('') || '<div class="empty">Load files or press Try sample to see the checkup.</div>';
+
+  renderTodo(rep);
+  renderSecurity(rep);
+  renderCoverage(spots, before);
+  renderDeauth(deauth);
+  renderTwins(twins);
+  renderChannels(scan, chan);
+}
+
+function renderTodo(rep) {
+  if (!rep) { $('todo-body').innerHTML = empty('report.txt'); return; }
+  const items = rep.nets.flatMap(n => n.finds.map(f => ({...f, ssid:n.ssid})));
+  const open = items.filter(f => f.sev !== 'OK').sort((a, b) => SEV.indexOf(a.sev) - SEV.indexOf(b.sev));
+  const ok = items.filter(f => f.sev === 'OK');
+  const li = f => `<li><span class="badge ${f.sev === '?' ? 'Q' : f.sev}" title="${SEV_TEXT[f.sev] || ''}">${esc(f.sev)}</span><span>${esc(f.text)}</span><em>${esc(f.ssid)}</em></li>`;
+  const manual = rep.manual.length ? `<h3 style="margin-top:18px">Check by hand</h3><p class="note">Radio can't see these.</p><ul class="todo">${rep.manual.map(m => `<li><span class="badge CHK">CHK</span><span>${esc(m)}</span></li>`).join('')}</ul>` : '';
+  $('todo-body').innerHTML = (open.length ? `<ul class="todo">${open.map(li).join('')}</ul>` : '<div class="empty">Nothing to fix. Nice.</div>')
+    + (ok.length ? `<details style="margin-top:12px"><summary>Already good (${ok.length})</summary><ul class="todo" style="margin-top:8px">${ok.map(li).join('')}</ul></details>` : '')
+    + manual;
+}
+
+function renderSecurity(rep) {
+  if (!rep) { $('sec-body').innerHTML = empty('report.txt'); return; }
+  if (!rep.nets.length) { $('sec-body').innerHTML = '<div class="empty">This report.txt has no security section. Run Security check on the Flipper.</div>'; return; }
+  $('sec-body').innerHTML = `<div class="nets">${rep.nets.map(n => `
+    <article class="box net">
+      <div class="nethead"><div class="grade g${esc(n.grade[0])}" aria-label="Grade ${esc(n.grade)}">${esc(n.grade)}</div>
+        <div style="flex:1"><h3>${esc(n.ssid)}</h3><div class="kv">${n.rows.map(r => esc(r.join('  '))).join('<br>')}${n.bssid ? '<br>' + esc(n.bssid) : ''}</div></div></div>
+      <div><div class="row" style="justify-content:space-between;font-size:14px"><span>Score</span><b>${n.score}/100</b></div>
+        <div class="meter" role="img" aria-label="${n.score} out of 100"><i style="width:${Math.max(0, n.score)}%"></i></div></div>
+      <ul class="finds">${n.finds.map(f => `<li><span class="badge ${f.sev === '?' ? 'Q' : f.sev}">${esc(f.sev)}</span><span>${esc(f.text)}</span></li>`).join('')}</ul>
+    </article>`).join('')}</div>`;
+}
+
+function renderCoverage(spots, before) {
+  if (!spots) { $('cov-body').innerHTML = empty('spots.csv'); return; }
+  const prev = new Map((before || []).map(s => [s.name, s.avg]));
+  const pct = v => Math.max(2, Math.min(100, (v + 90) / 60 * 100));
+  const rows = [...spots].sort((a, b) => b.avg - a.avg).map(s => {
+    const b = prev.get(s.name), d = b === undefined ? null : s.avg - b, q = band(s.avg);
+    return `<div class="room"><span>${esc(s.name)}</span>
+      <div class="track" role="img" aria-label="${esc(s.name)} ${s.avg} dBm, ${q.label}${b !== undefined ? ', before ' + b : ''}"><i style="width:${pct(s.avg)}%;background:${q.c}"></i>${b !== undefined ? `<s style="left:calc(${pct(b)}% - 1px)"></s>` : ''}</div>
+      <span class="delta">${s.avg} ${q.label}${d === null ? '' : ` <span class="${d >= 3 ? 'up' : d <= -3 ? 'down' : ''}">${d > 0 ? '+' : ''}${d}</span>`}</span></div>`;
+  }).join('');
+  const changed = before ? spots.filter(s => prev.has(s.name)) : [];
+  const avg = changed.length ? Math.round(changed.reduce((a, s) => a + s.avg - prev.get(s.name), 0) / changed.length) : null;
+  $('cov-body').innerHTML = `<div class="box"><div class="rooms">${rows}</div>
+    <div class="legend">${BANDS.map(b => `<span><i style="background:${b.c}"></i>${b.label}</span>`).join('')}${before ? '<span><i style="background:var(--ink);width:3px;opacity:.55"></i>Before</span>' : ''}</div>
+    ${avg !== null ? `<p style="margin-top:12px">Compared with the last run: average <b class="${avg >= 3 ? 'up' : avg <= -3 ? 'down' : ''}">${avg > 0 ? '+' : ''}${avg} dB</b> across ${changed.length} room${changed.length > 1 ? 's' : ''}.</p>` : ''}</div>`;
+}
+
+function renderDeauth(rows) {
+  if (!rows) { $('de-body').innerHTML = empty('deauth_log.csv'); return; }
+  if (!rows.length) { $('de-body').innerHTML = '<div class="empty">No attacks logged.</div>'; return; }
+  const day = r => r.time.slice(0, 10);
+  const last = new Date(day(rows.at(-1)) + 'T00:00:00');
+  const days = [...Array(14)].map((_, i) => { const d = new Date(last); d.setDate(d.getDate() - 13 + i); return d.toISOString().slice(0, 10); });
+  const count = new Map(); rows.forEach(r => count.set(day(r), (count.get(day(r)) || 0) + 1));
+  const max = Math.max(1, ...days.map(d => count.get(d) || 0));
+  const W = 700, H = 180, L = 30, B = 150, bw = (W - L) / 14;
+  const bars = days.map((d, i) => {
+    const n = count.get(d) || 0, h = n / max * 120;
+    return `<g><title>${d}: ${n} attack${n === 1 ? '' : 's'}</title><rect x="${L + i * bw + 3}" y="${B - h}" width="${bw - 6}" height="${h}" rx="3" fill="#d6452a"/>${n ? `<text x="${L + i * bw + bw / 2}" y="${B - h - 4}" text-anchor="middle">${n}</text>` : ''}${i % 2 === 0 ? `<text x="${L + i * bw + bw / 2}" y="${B + 16}" text-anchor="middle">${d.slice(5)}</text>` : ''}</g>`;
+  }).join('');
+  const chart = `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Deauth attacks per day over the last 14 days of the log"><line class="ax" x1="${L}" x2="${W}" y1="${B}" y2="${B}"/>${bars}</svg>`;
+  const peak = rows.reduce((a, b) => (b.fps > a.fps ? b : a));
+  const table = `<div class="scroll"><table><thead><tr><th>Time</th><th>Network</th><th class="n">Frames/s</th><th class="n">Unprotected</th><th class="n">Sender dBm</th><th class="n">Reason</th></tr></thead><tbody>${rows.slice(-12).reverse().map(r => `<tr><td>${esc(r.time)}</td><td>${esc(r.ssid)}</td><td class="n">${r.fps}</td><td class="n">${r.unprot}</td><td class="n">${r.rssi}</td><td class="n">${r.reason}</td></tr>`).join('')}</tbody></table></div>`;
+  $('de-body').innerHTML = `<div class="two"><div class="box">${chart}</div><div class="box"><p><b>${rows.length}</b> attack${rows.length === 1 ? '' : 's'} logged. Peak <b>${peak.fps}/s</b> on ${esc(peak.ssid)}.</p><p class="note">Unprotected frames work on devices without PMF. If your security card says PMF required, those attacks fail. A sender above -50 dBm was close to the Flipper.</p></div></div><div class="box" style="margin-top:14px">${table}</div>`;
+}
+
+function renderTwins(rows) {
+  if (!rows) { $('tw-body').innerHTML = empty('twin_log.csv'); return; }
+  if (!rows.length) { $('tw-body').innerHTML = '<div class="empty">No twins found.</div>'; return; }
+  const sev = k => /open copy|cloned/.test(k) ? 'CRIT' : /other security/.test(k) ? 'MED' : 'CHK';
+  $('tw-body').innerHTML = `<div class="box scroll"><table><thead><tr><th>Kind</th><th>Time</th><th>Your network</th><th>Address</th><th class="n">Ch</th><th class="n">dBm</th><th>Security</th></tr></thead><tbody>${[...rows].reverse().map(r => `<tr><td><span class="badge ${sev(r.kind)}">${esc(r.kind)}</span></td><td>${esc(r.time)}</td><td>${esc(r.ssid)}</td><td><code>${esc(r.bssid)}</code></td><td class="n">${r.ch}</td><td class="n">${r.rssi}</td><td>${esc(r.auth)}</td></tr>`).join('')}</tbody></table>
+    <p class="note" style="margin-top:10px">Open copies and cloned addresses are the serious ones. "Same name" is often a neighbour with the same default name or your own mesh node: press OK on the Flipper to trust it.</p></div>`;
+}
+
+function channels(scan) {
+  const load = Array(15).fill(0);
+  let mine = 0;
+  for (const ap of scan) {
+    if (ap.mine) { mine ||= ap.ch; continue; }
+    const w = Math.max(5, Math.min(60, ap.rssi + 95));
+    for (let c = 1; c <= 13; c++) { const d = Math.abs(c - ap.ch); if (d < 5) load[c] += Math.trunc(w * (5 - d) / 5); }
+  }
+  let best = 1; for (const c of [6, 11]) if (load[c] < load[best]) best = c;
+  return {load, mine, best, move: mine && load[mine] > load[best] + 5};
+}
+
+function renderChannels(scan, chan) {
+  if (!scan) { $('ch-body').innerHTML = empty('scan.csv'); return; }
+  const {load, mine, best, move} = chan;
+  const W = 700, H = 220, L = 10, B = 180, bw = (W - L) / 13, peak = Math.max(1, ...load.slice(1, 14));
+  const bars = [...Array(13)].map((_, i) => {
+    const c = i + 1, h = load[c] / peak * 150, x = L + i * bw;
+    return `<g><title>ch${c}: load ${load[c]}</title>${c === mine ? `<rect x="${x + 1}" y="${B - 158}" width="${bw - 2}" height="158" rx="4" fill="none" stroke="var(--or)" stroke-width="2"/><text x="${x + bw / 2}" y="${B - 162}" text-anchor="middle" style="font-weight:700">yours</text>` : ''}<rect x="${x + 6}" y="${B - h}" width="${bw - 12}" height="${h}" rx="3" fill="${[1, 6, 11].includes(c) ? 'var(--ink)' : 'var(--mute)'}"/><text x="${x + bw / 2}" y="${B + 18}" text-anchor="middle" style="${[1, 6, 11].includes(c) ? 'font-weight:700' : ''}">${c}</text></g>`;
+  }).join('');
+  const chart = `<svg class="chart" viewBox="0 0 ${W} ${H + 10}" role="img" aria-label="Channel load for channels 1 to 13${mine ? ', your channel ' + mine : ''}"><line class="ax" x1="0" x2="${W}" y1="${B}" y2="${B}"/>${bars}</svg>`;
+  const advice = !mine ? `No network marked as yours in this scan. The quietest of 1, 6 and 11 is <b>ch${best}</b>.`
+    : move ? `Your channel ${mine} is busier than <b>ch${best}</b>. Set the router's 2.4 GHz channel to ${best} instead of Auto.`
+    : `Channel ${mine} is fine. ${mine === best ? "It's the quietest of 1, 6 and 11." : ''}`;
+  const others = scan.filter(a => !a.mine).sort((a, b) => b.rssi - a.rssi).slice(0, 12);
+  const table = `<div class="scroll"><table><thead><tr><th>Network</th><th class="n">Ch</th><th class="n">dBm</th><th>Security</th></tr></thead><tbody>${others.map(a => `<tr><td>${a.ssid ? esc(a.ssid) : '<i>hidden</i>'}</td><td class="n">${a.ch}</td><td class="n">${a.rssi}</td><td>${esc(a.auth)}${a.wps ? ' · WPS' : ''}</td></tr>`).join('')}</tbody></table></div>`;
+  $('ch-body').innerHTML = `<div class="two"><div class="box">${chart}<p style="margin-top:8px">${advice}</p><p class="note">Bold channels 1, 6 and 11 don't overlap each other.</p></div><div class="box"><h3>Strongest neighbours</h3><p class="note">${scan.filter(a => !a.mine).length} heard in total.</p>${table}</div></div>`;
+}
+
+const SAMPLE = {
+  'report.txt': `= Wi-Fi security report\n2.4 GHz only. The board can't see 5 GHz.\n\n# HomeNet\n= Grade B\t78/100\nWPA2\tch6 -52 dBm\nPSK\tCCMP/CCMP\n3c:84:6a:12:9e:01\n[MED] No PMF. Anyone can kick your devices off. Turn on PMF (802.11w).\n[INFO] WPA2 is OK. If the router offers WPA3 or WPA2/WPA3, use it.\n[OK] WPS is off.\n[INFO] 5 networks share ch6. Least busy: ch11.\n\n# HomeNet-Guest\n= Grade D\t55/100\nWPA/WPA2\tch6 -55 dBm\nPSK\tTKIP+CCMP/TKIP\n3e:84:6a:12:9e:02\n[MED] Mixed WPA/WPA2 keeps old WPA1 on. Use WPA2-only (AES) or WPA2/WPA3.\n[MED] TKIP cipher enabled. Set encryption to AES (CCMP) only.\n[HIGH] WPS is on. Its PIN can be brute-forced. Turn WPS off.\n[CHK] Another network is also called HomeNet-Guest (ch11). Check it's yours.\n\n# Check by hand\nThe radio can't see these.\n- Wi-Fi password: 12+ characters, not a word or date\n- Router admin password changed from the default\n- Router firmware up to date\n- Remote admin and UPnP off unless needed\n- Guest network for smart-home gadgets\n- 5 GHz network uses the same settings\n`,
+  'spots.csv': 'spot,ssid,avg_dbm,min_dbm,max_dbm\nLiving room,HomeNet,-44,-47,-41\nKitchen,HomeNet,-58,-61,-55\nHall,HomeNet,-55,-58,-52\nBedroom,HomeNet,-66,-69,-63\nOffice,HomeNet,-71,-74,-68\nBathroom,HomeNet,-63,-66,-60\n',
+  'spots_before.csv': 'spot,ssid,avg_dbm,min_dbm,max_dbm\nLiving room,HomeNet,-62,-65,-59\nKitchen,HomeNet,-49,-52,-46\nHall,HomeNet,-64,-67,-61\nBedroom,HomeNet,-80,-83,-77\nOffice,HomeNet,-84,-87,-81\nBathroom,HomeNet,-74,-77,-71\n',
+  'deauth_log.csv': 'time,ssid,bssid,ch,frames_per_s,unprotected,src_rssi,reason\n2026-12-03 22:14:05,HomeNet,3c:84:6a:12:9e:01,6,42,42,-41,7\n2026-12-03 22:31:40,HomeNet,3c:84:6a:12:9e:01,6,57,57,-43,7\n2026-12-07 08:02:11,HomeNet,3c:84:6a:12:9e:01,6,12,12,-68,3\n2026-12-12 23:45:59,HomeNet,3c:84:6a:12:9e:01,6,88,88,-39,7\n2026-12-12 23:47:02,HomeNet,3c:84:6a:12:9e:01,6,64,64,-40,7\n2026-12-12 23:52:30,HomeNet,3c:84:6a:12:9e:01,6,71,71,-38,7\n',
+  'twin_log.csv': 'time,ssid,kind,bssid,ch,rssi,auth\n2026-12-12 23:44:10,HomeNet,open copy,7a:21:9c:04:5e:b0,11,-39,OPEN\n2026-12-14 18:20:31,HomeNet-Guest,same name,a4:2b:b0:77:10:3c,11,-81,WPA2\n',
+  'scan.csv': 'bssid,ch,rssi,auth,wps,mine,ssid\n3c:84:6a:12:9e:01,6,-52,WPA2,0,1,HomeNet\n3e:84:6a:12:9e:02,6,-55,WPA/WPA2,1,1,HomeNet-Guest\n9c:c9:eb:4a:11:20,6,-49,WPA2,1,0,FRITZ!Box 7530 XY\n50:d4:f7:2e:8a:61,6,-62,WPA2,0,0,Ziggo1234567\n50:d4:f7:2e:8a:62,6,-75,WPA2/WPA3,0,0,Ziggo Guest\nf0:9f:c2:15:3b:aa,7,-83,WPA2,0,0,KPN-AB12\nc8:3a:35:00:11:22,1,-58,WPA2,1,0,TP-Link_77AE\nc8:3a:35:00:11:23,1,-71,OPEN,0,0,TP-Link_Guest\n14:59:c0:9a:12:01,3,-80,WPA2,0,0,\na4:2b:b0:77:10:3c,11,-86,WPA2,0,0,HomeNet-Guest\n18:e8:29:44:aa:01,13,-88,WPA2,0,0,Printer-Direct\n',
+};
+
+$('pick').addEventListener('change', e => loadFiles(e.target.files));
+$('usb').addEventListener('click', async () => {
+  const btn = $('usb'), say = t => { $('usbstatus').textContent = t; };
+  btn.disabled = true;
+  try {
+    const got = await FlipperSerial.readFiles(FILES, say);
+    const names = Object.keys(got);
+    names.forEach(n => load(n, got[n]));
+    say(names.length ? `Read ${names.length} file${names.length > 1 ? 's' : ''} from the Flipper.` : 'Connected, but the app has no files yet. Run a tool on the Flipper first.');
+    render();
+  } catch (e) {
+    if (e.name !== 'NotFoundError') say(e.message);
+    else say('');
+  } finally { btn.disabled = false; }
+});
+if (!FlipperSerial.supported()) { $('usb').disabled = true; $('usbstatus').textContent = 'Reading over USB needs Chrome or Edge on a computer. Drop the files instead.'; }
+$('sample').addEventListener('click', () => { Object.assign(data, SAMPLE); render(); });
+$('clear').addEventListener('click', () => { for (const k of Object.keys(data)) delete data[k]; render(); });
+const drop = $('drop');
+['dragenter', 'dragover'].forEach(t => document.addEventListener(t, e => { e.preventDefault(); drop.classList.add('drag'); }));
+['dragleave', 'drop'].forEach(t => document.addEventListener(t, e => { e.preventDefault(); if (t === 'drop' || !e.relatedTarget) drop.classList.remove('drag'); }));
+document.addEventListener('drop', e => loadFiles(e.dataTransfer.files));
+
+if (new URLSearchParams(location.search).has('sample')) Object.assign(data, SAMPLE);
+render();
+})();
+</script>
+</body>
+</html>
