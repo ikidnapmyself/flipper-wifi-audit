@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-NlIPViALwvNXrUbl8O/kOrXWVcQzqr8tRsN7x5eIDMk=' 'sha256-VYGeX9mGVFUctrisuN5CNgwpjE0pbAOB6jbh0hTw0ik='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-src 'none'">
 <title>Flipper Wi-Fi Audit</title>
 <meta name="claude:search" content="Home page for Flipper Wi-Fi Audit, a free, passive Wi-Fi toolkit for the Flipper Zero and its ESP32-S2 Wi-Fi devboard. Shows a three-step setup overview, six tools (signal meter, placement report, security check, deauth guard, evil-twin watch, channel chart) as drawn Flipper screens with how to use and read each, and the checkup and heatmap web pages that read results from the Flipper. Styled in Flipper orange and black with pill buttons.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-2 -2 14 14' shape-rendering='crispEdges'%3E%3Crect x='-2' y='-2' width='14' height='14' rx='3' fill='%23ff8200'/%3E%3Cpath d='M2 0h6v1H2zM1 1h1v1H1zM8 1h1v1H8zM0 2h1v1H0zM3 2h4v1H3zM9 2h1v1H9zM2 3h1v1H2zM7 3h1v1H7zM1 4h1v1H1zM4 4h2v1H4zM8 4h1v1H8zM3 5h1v1H3zM6 5h1v1H6zM4 7h2v2H4z' fill='%23140a00'/%3E%3C/svg%3E">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@600;700&family=Inter:wght@400;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#ffffff,#100b07);--ink:light-dark(#141210,#f4ede4);--mute:light-dark(#5d554c,#b3a99c);--or:#ff8200;--or2:light-dark(#fff1e2,#24170b);--panel:light-dark(#f6f3ef,#1a130d);--line:light-dark(#e2dcd4,#33281d);--code:light-dark(#141210,#060403);--ok:light-dark(#0f7a3d,#4fd08a)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
@@ -226,7 +226,7 @@ th{font-size:14px;color:var(--mute);font-weight:600}
       <a class="btn" href="setup.html">Get started</a>
       <a class="more" href="checkup.html?sample">See a sample report ›</a>
     </div>
-    <p class="fine">Free and open source · Listen-only, never attacks · About ten minutes to set up</p>
+    <p class="fine">Free and open source · Active scans send standard probe requests; no attack frames · About ten minutes to set up</p>
     <ol class="journey" aria-label="How it works, start to finish">
       <li><a href="setup.html">
         <svg viewBox="0 0 200 120" aria-hidden="true">
@@ -467,7 +467,7 @@ th{font-size:14px;color:var(--mute);font-weight:600}
           </g></svg></div>
         <div class="how">
           <h3>Deauth guard</h3>
-          <p>An alarm for the attack that kicks devices off Wi-Fi. It only listens and never transmits.</p>
+          <p>An alarm for attacks that try to kick devices off Wi-Fi. The guard passively monitors frames and does not send attack frames; Wi-Fi discovery scans elsewhere send standard probe requests.</p>
           <h4>How to use it</h4>
           <ol>
             <li>Main menu → <b>Deauth guard</b> → pick your network.</li>
@@ -499,7 +499,7 @@ th{font-size:14px;color:var(--mute);font-weight:600}
           </g></svg></div>
         <div class="how">
           <h3>Evil-twin watch</h3>
-          <p>Raises an alarm when a fake copy of your network appears. A twin uses your network's name to lure devices onto an attacker's radio. Like the guard, it only listens.</p>
+          <p>Raises an alarm when a fake copy of your network appears. A twin uses your network's name to lure devices onto an attacker's radio. Discovery uses active Wi-Fi scans with standard probe requests; the watch does not send attack frames.</p>
           <h4>How to use it</h4>
           <ol>
             <li>Mark your networks in <b>Scan &amp; pick my networks</b>. Mark every router and mesh node you own, since each has its own address.</li>
@@ -554,9 +554,9 @@ th{font-size:14px;color:var(--mute);font-weight:600}
           <thead><tr><th>File</th><th>Written by</th><th>What's in it</th></tr></thead>
           <tbody>
             <tr><td><code>report.txt</code></td><td>Security check, Placement report</td><td>The last report, as plain text</td></tr>
-            <tr><td><code>spots.csv</code></td><td>Signal meter</td><td>room, ssid, avg, min, max dBm</td></tr><tr><td><code>spots_before.csv</code></td><td>New placement run</td><td>The previous run, same columns, used for before and after</td></tr>
-            <tr><td><code>deauth_log.csv</code></td><td>Deauth guard</td><td>time, network, frames/s, unprotected count, sender dBm, reason code</td></tr>
-            <tr><td><code>twin_log.csv</code></td><td>Evil-twin watch</td><td>time, your network, kind, address, channel, dBm, security</td></tr><tr><td><code>twin_trust.txt</code></td><td>Evil-twin watch</td><td>Addresses you confirmed as yours with OK</td></tr><tr><td><code>scan.csv</code></td><td>Every scan</td><td>The last scan: address, channel, dBm, security, WPS, yours, name</td></tr><tr><td><code>mine.txt</code></td><td>Scan &amp; pick</td><td>Which networks you marked as yours</td></tr>
+            <tr><td><code>spots.csv</code></td><td>Signal meter</td><td>room, ssid, avg, min, max dBm; percent-v1 marker and encoded text cells are decoded by the website</td></tr><tr><td><code>spots_before.csv</code></td><td>New placement run</td><td>The previous run, same columns, used for before and after</td></tr>
+            <tr><td><code>deauth_log_v2.csv</code><br><span class="note">older: deauth_log.csv</span></td><td>Deauth guard</td><td>time, network, frames/s, unprotected count, sender dBm, reason code</td></tr>
+            <tr><td><code>twin_log_v2.csv</code><br><span class="note">older: twin_log.csv</span></td><td>Evil-twin watch</td><td>time, your network, kind, address, channel, dBm, security</td></tr><tr><td><code>twin_trust.txt</code></td><td>Evil-twin watch</td><td>Addresses you confirmed as yours with OK</td></tr><tr><td><code>scan.csv</code></td><td>Every scan</td><td>The last scan: address, channel, dBm, security, WPS, yours, name; percent-v1 marker and encoded text cells are decoded by the website</td></tr><tr><td><code>mine.txt</code></td><td>Scan &amp; pick</td><td>Which networks you marked as yours</td></tr>
           </tbody>
         </table>
       </div>
@@ -600,7 +600,7 @@ th{font-size:14px;color:var(--mute);font-weight:600}
       <div class="foot-brand">
         <a class="foot-logo" href="index.html"><svg viewBox="0 0 10 10" shape-rendering="crispEdges" aria-hidden="true"><path d="M2 0h6v1H2zM1 1h1v1H1zM8 1h1v1H8zM0 2h1v1H0zM3 2h4v1H3zM9 2h1v1H9zM2 3h1v1H2zM7 3h1v1H7zM1 4h1v1H1zM4 4h2v1H4zM8 4h1v1H8zM3 5h1v1H3zM6 5h1v1H6zM4 7h2v2H4z" fill="currentColor"/></svg>Flipper Wi-Fi Audit</a>
         <p>A free, open-source Wi-Fi toolkit for the Flipper Zero and its Wi-Fi devboard. Signal maps, security grades and attack alarms for your own network.</p>
-        <p class="foot-promise"><b>Listen-only.</b> The firmware never sends deauth, beacon or attack frames.</p>
+        <p class="foot-promise"><b>Active scans.</b> Wi-Fi discovery sends standard probe requests. The firmware does not send deauth, beacon or other attack frames.</p>
       </div>
       <nav class="foot-col" aria-label="Use it"><h2>Use it</h2><a href="index.html">Home</a><a href="setup.html">Setup</a><a href="checkup.html">Checkup</a><a href="heatmap.html">Heatmap</a></nav>
       <nav class="foot-col" aria-label="Project"><h2>Project</h2><a href="https://github.com/ikidnapmyself/flipper-wifi-audit">Source on GitHub</a><a href="https://github.com/ikidnapmyself/flipper-wifi-audit/releases/latest">Latest release</a><a href="https://github.com/ikidnapmyself/flipper-wifi-audit/blob/main/CHANGELOG.md">Changelog</a><a href="https://github.com/ikidnapmyself/flipper-wifi-audit/issues/new">Report a bug or idea</a></nav>

@@ -2,19 +2,19 @@
 
 **[Website](https://ikidnapmyself.github.io/flipper-wifi-audit/)** · [Setup and browser flasher](https://ikidnapmyself.github.io/flipper-wifi-audit/setup.html) · [Checkup](https://ikidnapmyself.github.io/flipper-wifi-audit/checkup.html) · [Heatmap](https://ikidnapmyself.github.io/flipper-wifi-audit/heatmap.html) · [Download the latest release](https://github.com/ikidnapmyself/flipper-wifi-audit/releases/latest)
 
-A small, passive Wi-Fi toolkit for your own home network:
+A small Wi-Fi survey toolkit for your own home network:
 
 - **Scan & pick my networks**: list nearby 2.4 GHz networks and mark the ones that are yours. The Flipper remembers them.
 - **Signal meter**: live signal strength (dBm) of one access point, with a quality word, a bar and a history graph. Press **OK** in each room to save a reading.
 - **Placement report**: rooms ranked by signal, with advice on where to move the router or add a mesh node.
 - **Security check**: reads your router's beacon and grades its settings (encryption mode, TKIP, WPS, PMF/802.11w, WPA3 transition, hidden SSID, look-alike "evil twin" networks, channel overlap). Gives a score out of 100 and a letter grade.
-- **Deauth guard**: watches one of your networks for deauthentication and disassociation floods, the frames used to kick devices off Wi-Fi. Vibrates and flashes red on an attack, shows the attacker's signal strength so you can walk toward it, and logs each attack to `deauth_log.csv`.
+- **Deauth guard**: watches one of your networks for deauthentication and disassociation floods, the frames used to kick devices off Wi-Fi. Vibrates and flashes red on an attack, shows the attacker's signal strength so you can walk toward it, and logs each attack to `deauth_log_v2.csv`.
 - **Evil-twin watch**: keeps rescanning and alerts when a copy of one of your networks appears: an open network with your name, your router's address on two channels, or your name from an address you don't own.
 - **Channel chart**: bars for how crowded channels 1 to 13 are, with your channel marked and a suggestion among 1, 6 and 11.
 
-Reports are saved to the SD card at `apps_data/wifi_survey/report.txt`, `spots.csv` and `spots_before.csv`, deauth attacks to `deauth_log.csv`, evil twins to `twin_log.csv`.
+Reports are saved to the SD card at `apps_data/wifi_survey/report.txt`, `spots.csv` and `spots_before.csv`, deauth attacks to `deauth_log_v2.csv`, evil twins to `twin_log_v2.csv`. Existing `deauth_log.csv` and `twin_log.csv` files are left untouched. New CSV files marked `#wifi-survey-csv=percent-v1` percent-encode text fields to prevent column and spreadsheet-formula injection; the web pages decode these fields.
 
-The firmware only listens. It never sends deauth, beacon or attack frames.
+Scans are active: the devboard sends standard Wi-Fi probe requests to discover networks. Monitoring received frames is passive; the firmware does not send deauth, beacon or attack frames.
 
 ## Requirements
 
@@ -47,7 +47,7 @@ This replaces the board's current firmware (by default the Black Magic debugger)
    (Without Python, a browser-based esptool such as Espressif's ESP Launchpad does the same: pick the file and offset `0x0`.)
 5. Press **RESET** and plug the board back into the Flipper.
 
-To build it yourself instead: install ESP-IDF 5.3, then `idf.py set-target esp32s2 && idf.py build flash` inside `esp32_firmware/`.
+To build it yourself instead, see the ESP-IDF 5.3.2 build instructions in [DEPLOY.md](DEPLOY.md).
 
 ## 2. Build and install the Flipper app
 
@@ -115,7 +115,7 @@ With PMF required (see the security check), your devices ignore forged deauths, 
 ### Watch for evil twins
 1. Mark every router and mesh node you own in **Scan & pick my networks**.
 2. Open **Evil-twin watch**. It rescans every few seconds and shows "All clear" while nothing is wrong.
-3. It alerts once per address, logs to `twin_log.csv`, and names the kind:
+3. It alerts once per address, logs to `twin_log_v2.csv`, and names the kind:
    - **open copy**: your network's name with no password. The classic evil twin.
    - **cloned address**: your router's own address heard on two channels.
    - **other security**: your name with different security.

@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-+XdzkMwJV84Y+kxnJ4n2BVxIgl1KlFzD6sm/8an4Qyo='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-src 'none'">
 <title>Flipper Wi-Fi Audit checkup</title>
-<meta name="claude:search" content="A browser checkup dashboard for the Flipper Wi-Fi Audit app: drop the files the app writes (report.txt, scan.csv, spots.csv, deauth_log.csv, twin_log.csv) and see security grades with a combined to-do list, room coverage, deauth attacks over time, evil-twin finds and channel crowding on one page. Files stay in the browser.">
+<meta name="claude:search" content="A browser checkup dashboard for the Flipper Wi-Fi Audit app: drop its report.txt, scan.csv, spots.csv, deauth_log_v2.csv and twin_log_v2.csv files (legacy logs are supported) to see security grades, room coverage, attack history, evil-twin finds and channel crowding. Data is processed locally.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-2 -2 14 14' shape-rendering='crispEdges'%3E%3Crect x='-2' y='-2' width='14' height='14' rx='3' fill='%23ff8200'/%3E%3Cpath d='M2 0h6v1H2zM1 1h1v1H1zM8 1h1v1H8zM0 2h1v1H0zM3 2h4v1H3zM9 2h1v1H9zM2 3h1v1H2zM7 3h1v1H7zM1 4h1v1H1zM4 4h2v1H4zM8 4h1v1H8zM3 5h1v1H3zM6 5h1v1H6zM4 7h2v2H4z' fill='%23140a00'/%3E%3C/svg%3E">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@600;700&family=Inter:wght@400;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#ffffff,#100b07);--ink:light-dark(#141210,#f4ede4);--mute:light-dark(#5d554c,#b3a99c);--or:#ff8200;--panel:light-dark(#f6f3ef,#1a130d);--line:light-dark(#e2dcd4,#33281d);--focus:light-dark(#b35a00,#ff8200);--good:light-dark(#0b6b3a,#4fd08a);--bad:light-dark(#b2182b,#ff7a6b)}
 *{box-sizing:border-box;min-width:0}
@@ -137,7 +137,7 @@ td.n{font-family:"JetBrains Mono",monospace}
       </div>
       <div class="files" id="files" aria-label="Files loaded"></div>
       <div id="usbstatus" role="status" aria-live="polite" class="note"></div>
-      <p class="note" style="margin:0">Files stay in this browser. Nothing is uploaded.</p>
+      <p class="note" style="margin:0">Files are processed locally; this page does not upload them. USB reading needs Chrome or Edge on a desktop over HTTPS or localhost. Click Read from Flipper, then choose the device in the browser prompt. This page only reads its named report files; it does not write to the Flipper.</p>
     </div>
   </section>
 
@@ -162,13 +162,13 @@ td.n{font-family:"JetBrains Mono",monospace}
 
   <section id="deauth" aria-labelledby="de-h">
     <h2 id="de-h">Deauth attacks</h2>
-    <p class="note">Alarms from Deauth guard in <code>deauth_log.csv</code>. Each row is one attack starting.</p>
+    <p class="note">Alarms from Deauth guard in <code>deauth_log_v2.csv</code> (or legacy <code>deauth_log.csv</code>). Each row is one attack starting.</p>
     <div id="de-body"></div>
   </section>
 
   <section id="twins" aria-labelledby="tw-h">
     <h2 id="tw-h">Evil twins</h2>
-    <p class="note">Finds from Evil-twin watch in <code>twin_log.csv</code>.</p>
+    <p class="note">Finds from Evil-twin watch in <code>twin_log_v2.csv</code> (or legacy <code>twin_log.csv</code>).</p>
     <div id="tw-body"></div>
   </section>
 
@@ -185,7 +185,7 @@ td.n{font-family:"JetBrains Mono",monospace}
       <div class="foot-brand">
         <a class="foot-logo" href="index.html"><svg viewBox="0 0 10 10" shape-rendering="crispEdges" aria-hidden="true"><path d="M2 0h6v1H2zM1 1h1v1H1zM8 1h1v1H8zM0 2h1v1H0zM3 2h4v1H3zM9 2h1v1H9zM2 3h1v1H2zM7 3h1v1H7zM1 4h1v1H1zM4 4h2v1H4zM8 4h1v1H8zM3 5h1v1H3zM6 5h1v1H6zM4 7h2v2H4z" fill="currentColor"/></svg>Flipper Wi-Fi Audit</a>
         <p>A free, open-source Wi-Fi toolkit for the Flipper Zero and its Wi-Fi devboard. Signal maps, security grades and attack alarms for your own network.</p>
-        <p class="foot-promise"><b>Listen-only.</b> The firmware never sends deauth, beacon or attack frames.</p>
+        <p class="foot-promise"><b>Active scans.</b> Wi-Fi discovery sends standard probe requests. The firmware does not send deauth, beacon or other attack frames.</p>
       </div>
       <nav class="foot-col" aria-label="Use it"><h2>Use it</h2><a href="index.html">Home</a><a href="setup.html">Setup</a><a href="checkup.html">Checkup</a><a href="heatmap.html">Heatmap</a></nav>
       <nav class="foot-col" aria-label="Project"><h2>Project</h2><a href="https://github.com/ikidnapmyself/flipper-wifi-audit">Source on GitHub</a><a href="https://github.com/ikidnapmyself/flipper-wifi-audit/releases/latest">Latest release</a><a href="https://github.com/ikidnapmyself/flipper-wifi-audit/blob/main/CHANGELOG.md">Changelog</a><a href="https://github.com/ikidnapmyself/flipper-wifi-audit/issues/new">Report a bug or idea</a></nav>
@@ -198,11 +198,13 @@ td.n{font-family:"JetBrains Mono",monospace}
   </div>
 </footer>
 
+<script src="data-utils.js"></script>
 <script src="flipper-serial.js"></script>
 <script>
 (() => {
 'use strict';
 const $ = id => document.getElementById(id);
+const {decodeCell, csvRows, integer, signal, isoDay} = FwaData;
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const SEV = ['CRIT','HIGH','MED','LOW','CHK','INFO','?','OK'];
 const SEV_TEXT = {CRIT:'Fix today', HIGH:'Fix soon', MED:'Worth fixing', LOW:'Minor', CHK:'Check yourself', INFO:'Good to know', '?':'Not checked', OK:'Already good'};
@@ -211,7 +213,7 @@ const BANDS = [
   {min:-67, label:'Fair', c:'#fee08b'}, {min:-75, label:'Weak', c:'#fc8d59'}, {min:-999, label:'Very weak', c:'#d73027'},
 ];
 const band = v => BANDS.find(b => v >= b.min);
-const FILES = ['report.txt','scan.csv','spots.csv','spots_before.csv','deauth_log.csv','twin_log.csv'];
+const FILES = ['report.txt','scan.csv','spots.csv','spots_before.csv','deauth_log.csv','deauth_log_v2.csv','twin_log.csv','twin_log_v2.csv'];
 const data = {};
 
 const lines = t => t.split(/\r?\n/).map(l => l.trimEnd()).filter(Boolean);
@@ -231,8 +233,12 @@ function parseReport(t) {
     if (mode === 'manual' && l.startsWith('- ')) { manual.push(l.slice(2)); continue; }
     if (!cur || mode !== 'net' || !l) continue;
     let m;
-    if ((m = l.match(/^= Grade (\S+)\t(-?\d+)\/100/))) { cur.grade = m[1]; cur.score = +m[2]; continue; }
-    if ((m = l.match(/^\[([A-Z?]+)\] (.*)$/))) { cur.finds.push({sev:m[1], text:m[2]}); continue; }
+    if ((m = l.match(/^= Grade (\S+)\t(-?\d+)\/100/))) {
+      const score = integer(m[2]);
+      if (score !== null && score >= 0 && score <= 100) { cur.grade = m[1]; cur.score = score; }
+      continue;
+    }
+    if ((m = l.match(/^\[([A-Z?]+)\] (.*)$/))) { cur.finds.push({sev:SEV.includes(m[1]) ? m[1] : '?', text:m[2]}); continue; }
     if (/^([0-9a-f]{2}:){5}[0-9a-f]{2}$/i.test(l)) { cur.bssid = l; continue; }
     if (l.includes('\t')) { cur.rows.push(l.split('\t')); continue; }
   }
@@ -241,42 +247,55 @@ function parseReport(t) {
 
 function parseSpots(t) {
   const out = [];
-  for (const l of lines(t)) {
+  const {encoded, rows} = csvRows(t);
+  for (const l of rows) {
     const p = l.split(','), first = l.indexOf(',');
     if (p.length < 5 || first < 0) continue;
-    const [avg, min, max] = p.slice(-3).map(Number);
-    const name = l.slice(0, first);
-    if (!Number.isFinite(avg) || !avg || name === 'spot') continue;
-    out.push({name, avg, min, max});
+    const [avg, min, max] = p.slice(-3).map(signal);
+    const name = decodeCell(l.slice(0, first), encoded);
+    if ([avg, min, max].includes(null) || !avg || name === 'spot') continue;
+    out.push({name, ssid:decodeCell(p.slice(1, -3).join(','), encoded), avg, min, max});
   }
   return out;
 }
 
 function parseTail(t, fixedTail) {
-  return lines(t).slice(1).map(l => {
+  const {encoded, rows} = csvRows(t);
+  return rows.map(l => {
     const p = l.split(',');
-    return p.length < fixedTail + 2 ? null : {time:p[0], ssid:p.slice(1, -fixedTail).join(','), tail:p.slice(-fixedTail)};
+    return p.length < fixedTail + 2 ? null : {time:p[0], ssid:decodeCell(p.slice(1, -fixedTail).join(','), encoded), tail:p.slice(-fixedTail), encoded};
   }).filter(Boolean);
 }
-const parseDeauth = t => parseTail(t, 6).map(r => ({time:r.time, ssid:r.ssid, bssid:r.tail[0], ch:+r.tail[1], fps:+r.tail[2], unprot:+r.tail[3], rssi:+r.tail[4], reason:+r.tail[5]}));
-const parseTwins = t => parseTail(t, 5).map(r => ({time:r.time, ssid:r.ssid, kind:r.tail[0], bssid:r.tail[1], ch:+r.tail[2], rssi:+r.tail[3], auth:r.tail[4]}));
+const parseDeauth = t => parseTail(t, 6).map(r => ({
+  time:r.time, ssid:r.ssid, bssid:decodeCell(r.tail[0], r.encoded), ch:integer(r.tail[1]), fps:integer(r.tail[2]),
+  unprot:integer(r.tail[3]), rssi:integer(r.tail[4]), reason:integer(r.tail[5]),
+})).filter(r => [r.ch, r.fps, r.unprot, r.rssi, r.reason].every(Number.isSafeInteger)
+  && r.ch >= 1 && r.ch <= 14 && r.fps >= 0 && r.unprot >= 0 && r.rssi >= -127 && r.rssi <= 0 && r.reason >= 0 && r.reason <= 65535);
+const parseTwins = t => parseTail(t, 5).map(r => ({
+  time:r.time, ssid:r.ssid, kind:decodeCell(r.tail[0], r.encoded), bssid:decodeCell(r.tail[1], r.encoded), ch:integer(r.tail[2]),
+  rssi:integer(r.tail[3]), auth:decodeCell(r.tail[4], r.encoded),
+})).filter(r => [r.ch, r.rssi].every(Number.isSafeInteger)
+  && r.ch >= 1 && r.ch <= 14 && r.rssi >= -127 && r.rssi <= 0);
 function parseScan(t) {
-  return lines(t).slice(1).map(l => {
+  const {encoded, rows} = csvRows(t);
+  return rows.map(l => {
     const p = l.split(',');
     if (p.length < 7) return null;
-    return {bssid:p[0], ch:+p[1], rssi:+p[2], auth:p[3], wps:p[4] === '1', mine:p[5] === '1', ssid:p.slice(6).join(',')};
-  }).filter(r => r && r.ch >= 1 && r.ch <= 14);
+    return {bssid:decodeCell(p[0], encoded), ch:integer(p[1]), rssi:integer(p[2]), auth:decodeCell(p[3], encoded), wps:p[4] === '1', mine:p[5] === '1', ssid:decodeCell(p.slice(6).join(','), encoded)};
+  }).filter(r => r && [r.ch, r.rssi].every(Number.isSafeInteger)
+    && r.ch >= 1 && r.ch <= 14 && r.rssi >= -127 && r.rssi <= 0);
 }
 
 function kindOf(name, text) {
   const n = name.toLowerCase();
   if (FILES.includes(n)) return n;
-  const head = text.slice(0, 80);
+  const {header, encoded} = csvRows(text);
+  const head = text.split(/\r?\n/).find(l => l !== '#wifi-survey-csv=percent-v1')?.slice(0, 80) || '';
   if (head.startsWith('= Wi-Fi security report') || head.startsWith('= Router placement')) return 'report.txt';
-  if (head.startsWith('bssid,ch,rssi')) return 'scan.csv';
-  if (head.startsWith('time,ssid,bssid')) return 'deauth_log.csv';
-  if (head.startsWith('time,ssid,kind')) return 'twin_log.csv';
-  if (head.startsWith('spot,ssid')) return /before/.test(n) ? 'spots_before.csv' : 'spots.csv';
+  if (header.startsWith('bssid,ch,rssi')) return 'scan.csv';
+  if (header.startsWith('time,ssid,bssid')) return encoded ? 'deauth_log_v2.csv' : 'deauth_log.csv';
+  if (header.startsWith('time,ssid,kind')) return encoded ? 'twin_log_v2.csv' : 'twin_log.csv';
+  if (header.startsWith('spot,ssid')) return /before/.test(n) ? 'spots_before.csv' : 'spots.csv';
   return null;
 }
 
@@ -303,8 +322,10 @@ function render() {
   const rep = data['report.txt'] ? parseReport(data['report.txt']) : null;
   const spots = data['spots.csv'] ? parseSpots(data['spots.csv']) : null;
   const before = data['spots_before.csv'] ? parseSpots(data['spots_before.csv']) : null;
-  const deauth = data['deauth_log.csv'] ? parseDeauth(data['deauth_log.csv']) : null;
-  const twins = data['twin_log.csv'] ? parseTwins(data['twin_log.csv']) : null;
+  const deauthFiles = [data['deauth_log.csv'], data['deauth_log_v2.csv']].filter(Boolean);
+  const twinFiles = [data['twin_log.csv'], data['twin_log_v2.csv']].filter(Boolean);
+  const deauth = deauthFiles.length ? deauthFiles.flatMap(parseDeauth).sort((a, b) => a.time.localeCompare(b.time)) : null;
+  const twins = twinFiles.length ? twinFiles.flatMap(parseTwins).sort((a, b) => a.time.localeCompare(b.time)) : null;
   const scan = data['scan.csv'] ? parseScan(data['scan.csv']) : null;
   const chan = scan ? channels(scan) : null;
 
@@ -377,26 +398,29 @@ function renderCoverage(spots, before) {
 }
 
 function renderDeauth(rows) {
-  if (!rows) { $('de-body').innerHTML = empty('deauth_log.csv'); return; }
+  if (!rows) { $('de-body').innerHTML = empty('deauth_log_v2.csv or legacy deauth_log.csv'); return; }
   if (!rows.length) { $('de-body').innerHTML = '<div class="empty">No attacks logged.</div>'; return; }
-  const day = r => r.time.slice(0, 10);
-  const last = new Date(day(rows.at(-1)) + 'T00:00:00');
-  const days = [...Array(14)].map((_, i) => { const d = new Date(last); d.setDate(d.getDate() - 13 + i); return d.toISOString().slice(0, 10); });
-  const count = new Map(); rows.forEach(r => count.set(day(r), (count.get(day(r)) || 0) + 1));
-  const max = Math.max(1, ...days.map(d => count.get(d) || 0));
-  const W = 700, H = 180, L = 30, B = 150, bw = (W - L) / 14;
-  const bars = days.map((d, i) => {
-    const n = count.get(d) || 0, h = n / max * 120;
-    return `<g><title>${d}: ${n} attack${n === 1 ? '' : 's'}</title><rect x="${L + i * bw + 3}" y="${B - h}" width="${bw - 6}" height="${h}" rx="3" fill="#d6452a"/>${n ? `<text x="${L + i * bw + bw / 2}" y="${B - h - 4}" text-anchor="middle">${n}</text>` : ''}${i % 2 === 0 ? `<text x="${L + i * bw + bw / 2}" y="${B + 16}" text-anchor="middle">${d.slice(5)}</text>` : ''}</g>`;
-  }).join('');
-  const chart = `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Deauth attacks per day over the last 14 days of the log"><line class="ax" x1="${L}" x2="${W}" y1="${B}" y2="${B}"/>${bars}</svg>`;
+  const dated = rows.map(r => ({...r, day:isoDay(r.time)})).filter(r => r.day);
+  let chart = '<p class="note">No valid dates in this log, so a chart cannot be shown.</p>';
+  if (dated.length) {
+    const last = new Date(`${dated.map(r => r.day).sort().at(-1)}T00:00:00Z`);
+    const days = [...Array(14)].map((_, i) => { const d = new Date(last); d.setUTCDate(d.getUTCDate() - 13 + i); return d.toISOString().slice(0, 10); });
+    const count = new Map(); dated.forEach(r => count.set(r.day, (count.get(r.day) || 0) + 1));
+    const max = Math.max(1, ...days.map(d => count.get(d) || 0));
+    const W = 700, H = 180, L = 30, B = 150, bw = (W - L) / 14;
+    const bars = days.map((d, i) => {
+      const n = count.get(d) || 0, h = n / max * 120;
+      return `<g><title>${d}: ${n} attack${n === 1 ? '' : 's'}</title><rect x="${L + i * bw + 3}" y="${B - h}" width="${bw - 6}" height="${h}" rx="3" fill="#d6452a"/>${n ? `<text x="${L + i * bw + bw / 2}" y="${B - h - 4}" text-anchor="middle">${n}</text>` : ''}${i % 2 === 0 ? `<text x="${L + i * bw + bw / 2}" y="${B + 16}" text-anchor="middle">${d.slice(5)}</text>` : ''}</g>`;
+    }).join('');
+    chart = `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Deauth attacks per day over the last 14 valid dates in the log"><line class="ax" x1="${L}" x2="${W}" y1="${B}" y2="${B}"/>${bars}</svg>`;
+  }
   const peak = rows.reduce((a, b) => (b.fps > a.fps ? b : a));
   const table = `<div class="scroll"><table><thead><tr><th>Time</th><th>Network</th><th class="n">Frames/s</th><th class="n">Unprotected</th><th class="n">Sender dBm</th><th class="n">Reason</th></tr></thead><tbody>${rows.slice(-12).reverse().map(r => `<tr><td>${esc(r.time)}</td><td>${esc(r.ssid)}</td><td class="n">${r.fps}</td><td class="n">${r.unprot}</td><td class="n">${r.rssi}</td><td class="n">${r.reason}</td></tr>`).join('')}</tbody></table></div>`;
   $('de-body').innerHTML = `<div class="two"><div class="box">${chart}</div><div class="box"><p><b>${rows.length}</b> attack${rows.length === 1 ? '' : 's'} logged. Peak <b>${peak.fps}/s</b> on ${esc(peak.ssid)}.</p><p class="note">Unprotected frames work on devices without PMF. If your security card says PMF required, those attacks fail. A sender above -50 dBm was close to the Flipper.</p></div></div><div class="box" style="margin-top:14px">${table}</div>`;
 }
 
 function renderTwins(rows) {
-  if (!rows) { $('tw-body').innerHTML = empty('twin_log.csv'); return; }
+  if (!rows) { $('tw-body').innerHTML = empty('twin_log_v2.csv or legacy twin_log.csv'); return; }
   if (!rows.length) { $('tw-body').innerHTML = '<div class="empty">No twins found.</div>'; return; }
   const sev = k => /open copy|cloned/.test(k) ? 'CRIT' : /other security/.test(k) ? 'MED' : 'CHK';
   $('tw-body').innerHTML = `<div class="box scroll"><table><thead><tr><th>Kind</th><th>Time</th><th>Your network</th><th>Address</th><th class="n">Ch</th><th class="n">dBm</th><th>Security</th></tr></thead><tbody>${[...rows].reverse().map(r => `<tr><td><span class="badge ${sev(r.kind)}">${esc(r.kind)}</span></td><td>${esc(r.time)}</td><td>${esc(r.ssid)}</td><td><code>${esc(r.bssid)}</code></td><td class="n">${r.ch}</td><td class="n">${r.rssi}</td><td>${esc(r.auth)}</td></tr>`).join('')}</tbody></table>
