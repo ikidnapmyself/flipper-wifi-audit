@@ -1,4 +1,6 @@
-# Wi-Fi Survey for Flipper Zero + Wi-Fi Devboard
+# Flipper Wi-Fi Audit
+
+**[Website](https://ikidnapmyself.github.io/flipper-wifi-audit/)** · [Setup and browser flasher](https://ikidnapmyself.github.io/flipper-wifi-audit/setup.html) · [Checkup](https://ikidnapmyself.github.io/flipper-wifi-audit/checkup.html) · [Heatmap](https://ikidnapmyself.github.io/flipper-wifi-audit/heatmap.html) · [Download the latest release](https://github.com/ikidnapmyself/flipper-wifi-audit/releases/latest)
 
 A small, passive Wi-Fi toolkit for your own home network:
 
@@ -13,6 +15,12 @@ A small, passive Wi-Fi toolkit for your own home network:
 Reports are saved to the SD card at `apps_data/wifi_survey/report.txt`, `spots.csv` and `spots_before.csv`, deauth attacks to `deauth_log.csv`, evil twins to `twin_log.csv`.
 
 The firmware only listens. It never sends deauth, beacon or attack frames.
+
+## Requirements
+
+- Flipper Zero on official firmware 1.5 or newer
+- Flipper Wi-Fi Devboard (ESP32-S2)
+- Chrome or Edge, only for the browser flasher and the checkup and heatmap pages
 
 ## What's in the folder
 

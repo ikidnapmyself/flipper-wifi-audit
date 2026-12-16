@@ -1,0 +1,480 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Set up Flipper Wi-Fi Audit</title>
+<meta name="claude:search" content="Interactive setup checklist for Flipper Wi-Fi Audit: download the Flipper app, flash the ESP32-S2 Wi-Fi devboard in the browser or with esptool, install the app with qFlipper or ufbt, then a smoke test. Progress is saved in the browser. Includes troubleshooting and release notes for maintainers.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-2 -2 14 14' shape-rendering='crispEdges'%3E%3Crect x='-2' y='-2' width='14' height='14' rx='3' fill='%23ff8200'/%3E%3Cpath d='M2 0h6v1H2zM1 1h1v1H1zM8 1h1v1H8zM0 2h1v1H0zM3 2h4v1H3zM9 2h1v1H9zM2 3h1v1H2zM7 3h1v1H7zM1 4h1v1H1zM4 4h2v1H4zM8 4h1v1H8zM3 5h1v1H3zM6 5h1v1H6zM4 7h2v2H4z' fill='%23140a00'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@600;700&family=Inter:wght@400;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#100b07);--ink:light-dark(#141210,#f4ede4);--mute:light-dark(#5d554c,#b3a99c);--or:#ff8200;--or2:light-dark(#fff1e2,#24170b);--panel:light-dark(#f6f3ef,#1a130d);--line:light-dark(#e2dcd4,#33281d);--code:light-dark(#141210,#060403);--ok:light-dark(#0f7a3d,#4fd08a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:110px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Pixelify Sans",Inter,sans-serif;line-height:1.05;margin:0}
+h1{font-size:clamp(34px,5.2vw,52px)}
+.brand{display:flex;align-items:center;gap:.35em}.brand svg{width:1em;height:1em;flex:none}
+h2{font-size:clamp(28px,3.6vw,38px);margin-bottom:8px}
+h3{font-size:22px;margin-bottom:6px}
+p{max-width:68ch;margin:0 0 12px}
+a{color:inherit}
+code{font:14px/1.5 "JetBrains Mono",ui-monospace,monospace;overflow-wrap:anywhere}
+.band{padding-block:clamp(28px,4vw,64px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+.hero{background:var(--or);color:#140a00}
+.hero .wrap{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(20px,3vw,48px);align-items:center}
+.hero p{font-size:17px}
+.lead{font-size:18px;font-weight:600}
+.hero .art{width:100%;height:auto;display:block}
+.cta{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}
+[hidden]{display:none!important}
+.site{position:sticky;top:0;z-index:5;background:#140a00;color:#ffd8ad;display:flex;flex-wrap:wrap;align-items:center;gap:6px 18px;padding:8px max(4vw,16px)}
+.site a{color:#ffd8ad;text-decoration:none}
+.site .logo{display:flex;align-items:center;gap:8px;font:700 20px "Pixelify Sans",Inter,sans-serif;color:var(--or);padding:6px 4px;border-radius:8px}
+.site .logo svg{width:20px;height:20px}
+.pages{display:flex;flex-wrap:wrap;gap:3px;background:#2b1a08;border-radius:11px;padding:3px}
+.pages a{padding:7px 14px;border-radius:8px;font:600 15px Inter,sans-serif}
+.pages a[aria-current=page]{background:var(--or);color:#140a00}
+.sections{display:flex;flex-wrap:wrap;gap:2px;flex:1 1 auto;padding-left:14px;border-left:1px solid #4a2e10}
+.sections a{padding:7px 10px;border-radius:8px;font:600 14px Inter,sans-serif}
+.site a:hover,.site a:focus-visible{outline:2px solid var(--or);outline-offset:-2px}
+.pages a[aria-current=page]:hover{outline:none}
+@media(max-width:600px){.site .go{display:none}}
+@media(max-width:760px){.site{position:static}.sections{border-left:0;padding-left:0}}
+.prog{display:flex;align-items:center;gap:12px;flex:1 1 260px}
+.track{flex:1;height:12px;background:#2b1a08;border-radius:99px;overflow:hidden}
+.fill{height:100%;width:0;background:var(--or);transition:width .3s}
+.prog output{font:600 14px "JetBrains Mono",monospace;white-space:nowrap}
+.reset{min-height:36px;padding:0 12px;font:600 14px Inter,sans-serif;background:transparent;color:#ffd8ad;border:1px solid #4a2e10;border-radius:8px;cursor:pointer}
+.reset:focus-visible{outline:2px solid var(--or)}
+.steps{display:grid;gap:clamp(28px,4vw,48px)}
+.step{display:grid;grid-template-columns:72px minmax(0,1fr);gap:20px;align-items:start}
+.num{font:700 44px/1 "Pixelify Sans",sans-serif;background:var(--or);color:#140a00;border-radius:16px;height:72px;display:grid;place-items:center;transition:background .3s}
+.step.done .num{background:var(--ok);color:var(--bg)}
+.step .body{border-top:2px solid var(--line);padding-top:14px}
+.step .meta{font:600 14px "JetBrains Mono",monospace;color:var(--mute)}
+.step.done .meta{color:var(--ok)}
+.items{list-style:none;padding:0;margin:16px 0 0;display:grid;gap:4px}
+.item{display:grid;grid-template-columns:28px minmax(0,1fr);gap:12px;padding:12px 14px;border-radius:12px;transition:background .2s}
+.item:hover{background:var(--panel)}
+.item input{appearance:none;width:26px;height:26px;margin:0;border:2px solid var(--or);border-radius:7px;cursor:pointer;display:grid;place-items:center;background:var(--bg)}
+.item input:checked{background:var(--or)}
+.item input:checked::after{content:"";width:7px;height:13px;border:solid #140a00;border-width:0 3px 3px 0;transform:translateY(-2px) rotate(45deg)}
+.item input:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.item label{cursor:pointer;font-weight:600}
+.item.on label{color:var(--mute);text-decoration:line-through;text-decoration-color:var(--or)}
+.item .why{color:var(--mute);font-size:15px;margin:4px 0 0}
+.web{margin-top:12px;background:var(--or2);border:2px solid var(--or);border-radius:14px;padding:16px 18px}
+.web h3{font-size:20px;margin-bottom:10px}
+.flash{min-height:48px;padding:0 22px;font:700 17px Inter,sans-serif;background:var(--or);color:#140a00;border:0;border-radius:10px;cursor:pointer;box-shadow:0 3px 0 #140a00}
+.flash:hover{filter:brightness(1.05)}
+.flash:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.nosup{margin:0;font-weight:600;font-size:15px}
+.mini{margin:12px 0 0;padding-left:20px;display:grid;gap:6px;font-size:15px}
+.item details summary{font-size:15px}
+.cmd{position:relative;background:var(--code);color:#f4ede4;border-radius:10px;margin:10px 0 4px}
+.cmd pre{margin:0;padding:14px 84px 14px 16px;overflow-x:auto}
+.cmd pre code{color:#f4ede4}
+.cmd .c{color:#ff9f45}
+.cmd .h{color:#8a8075}
+.copy{position:absolute;top:8px;right:8px;min-height:36px;min-width:64px;font:600 14px Inter,sans-serif;background:#2b1a08;color:#ffd8ad;border:1px solid #4a2e10;border-radius:8px;cursor:pointer}
+.copy:focus-visible{outline:2px solid var(--or)}
+.note{border-left:4px solid var(--or);background:var(--or2);padding:10px 14px;border-radius:0 10px 10px 0;font-size:15px;max-width:72ch;margin:14px 0 0}
+details{margin-top:16px;background:var(--panel);border-radius:12px;padding:4px 16px}
+summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 4px}
+.btns span{display:flex;align-items:center;gap:8px;background:var(--or2);border:1px solid var(--line);border-radius:10px;padding:8px 12px;font-weight:600;font-size:15px}
+.btns b{font:700 13px "JetBrains Mono",monospace;background:var(--or);color:#140a00;border-radius:6px;padding:2px 7px}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:clamp(20px,3vw,40px)}
+.dark{background:#140a00;color:#f4ede4}
+.dark .lead{color:#ffd8ad}
+.dark .item:hover{background:#2b1a08}
+.dark .item input{background:#140a00}
+.dark .item.on label,.dark .item .why,.dark .meta{color:#b3a99c}
+.chat{display:grid;gap:8px;margin-top:16px;font:14px "JetBrains Mono",monospace}
+.chat div{padding:10px 14px;border-radius:10px;max-width:85%}
+.chat .f{background:var(--or);color:#140a00;justify-self:start}
+.chat .b{background:#2b1a08;color:#ffd8ad;justify-self:end;border:1px solid #4a2e10}
+.chat small{display:block;font:600 12px Inter,sans-serif;opacity:.75}
+.intro{padding-bottom:0}
+.intro h1{margin-bottom:10px}
+.intro .fine{color:var(--mute);font-size:15px}
+.dl{margin-top:12px}
+.win .cta{margin-top:12px}
+.win .btn{background:#140a00;color:#ffd8ad}
+.win .more{color:#140a00}
+.win{display:none;margin-top:20px;background:var(--or);color:#140a00;border-radius:12px;padding:16px 20px;font-weight:700;font-size:18px}
+.win.show{display:block}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:14px;color:var(--mute);font-weight:600}
+.flow{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));margin:20px 0}
+.flow div{background:var(--panel);padding:16px;border-right:4px solid var(--or2)}
+.flow div:first-child{border-radius:12px 0 0 12px}
+.flow div:last-child{border-radius:0 12px 12px 0;border-right:0;background:var(--or);color:#140a00}
+.flow b{display:block;margin-bottom:4px}
+.flow span{font-size:14px}
+.list{padding-left:20px;margin:12px 0 0;display:grid;gap:6px}
+footer{font-size:14px;color:var(--mute)}
+.use{background:var(--panel)}
+.tool{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(20px,3vw,48px);align-items:start;margin-top:clamp(28px,4vw,48px);padding-top:clamp(20px,3vw,32px);border-top:2px solid var(--line)}
+.screen{background:#1b1815;border-radius:22px;padding:clamp(14px,2vw,22px);box-shadow:inset 0 -6px 0 #000}
+.lcd{display:block;width:100%;height:auto;border-radius:4px;image-rendering:pixelated}
+.how h4{font:700 15px Inter,sans-serif;margin:16px 0 6px;color:var(--or)}
+:root:not([data-theme=dark]) .how h4{color:#b35a00}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .how h4{color:var(--or)}}
+.how ol,.how ul{margin:0;padding-left:22px;display:grid;gap:6px}
+.scale{display:flex;margin-top:16px;border-radius:10px;overflow:hidden;font-size:13px}
+.scale span{flex:1 1 var(--w);padding:8px;background:var(--c);color:#140a00}
+.scale b{display:block;font-size:14px}
+.bdgs{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;margin-top:6px}
+.bdg{font:700 12px "JetBrains Mono",monospace;background:var(--ink);color:var(--bg);border-radius:4px;padding:1px 6px}
+.scroll{overflow-x:auto}
+@media(max-width:820px){.hero .wrap,.tool{grid-template-columns:minmax(0,1fr)}.step{grid-template-columns:minmax(0,1fr);gap:10px}.num{width:56px;height:56px;font-size:34px;border-radius:12px}.flow div,.flow div:first-child,.flow div:last-child{border-radius:0;border-right:0;border-bottom:4px solid var(--or2)}.item{padding:10px 4px}}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:46px;padding:0 24px;border-radius:980px;font:600 17px Inter,sans-serif;text-decoration:none;background:#140a00;color:#ffd8ad;border:0;cursor:pointer}
+.btn:hover{filter:brightness(1.25)}
+.btn.alt{background:var(--or);color:#140a00}
+.more{display:inline-flex;align-items:center;min-height:46px;padding:0 6px;font:600 17px Inter,sans-serif;text-decoration:none;color:#140a00}
+.more:hover{text-decoration:underline}
+.btn:focus-visible,.more:focus-visible{outline:3px solid currentColor;outline-offset:3px}
+.go{margin-left:auto;min-height:34px;padding:0 16px;font-size:14px;background:var(--or);color:#140a00}
+.site .go{color:#140a00}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute);font-weight:600}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<body>
+<header class="site">
+  <a class="logo" href="index.html"><svg viewBox="0 0 10 10" shape-rendering="crispEdges" aria-hidden="true"><path d="M2 0h6v1H2zM1 1h1v1H1zM8 1h1v1H8zM0 2h1v1H0zM3 2h4v1H3zM9 2h1v1H9zM2 3h1v1H2zM7 3h1v1H7zM1 4h1v1H1zM4 4h2v1H4zM8 4h1v1H8zM3 5h1v1H3zM6 5h1v1H6zM4 7h2v2H4z" fill="currentColor"/></svg>Flipper Wi-Fi Audit</a>
+  <nav class="pages" aria-label="Pages"><a href="index.html">Home</a><a href="setup.html" aria-current="page">Setup</a><a href="checkup.html">Checkup</a><a href="heatmap.html">Heatmap</a></nav>
+  <nav class="sections" aria-label="Sections on this page"><a href="#get">1 Download</a><a href="#flash">2 Flash</a><a href="#install">3 Install</a><a href="#test">4 Test</a><a href="#fix">Fixes</a><a href="#publish">Maintainers</a></nav>
+  <div class="prog">
+    <div class="track" aria-hidden="true"><div class="fill" id="fill"></div></div>
+    <output id="count" aria-live="polite">0 / 0</output>
+    <button class="reset" id="reset" type="button">Reset</button>
+  </div>
+</header>
+
+<main>
+  <section class="band intro">
+    <div class="wrap">
+      <h1>Set up in about ten minutes</h1>
+      <p class="lead">Download one file, flash the board from this page, copy the app to the Flipper, done. No tools to install if you use Chrome or Edge and qFlipper.</p>
+      <p class="fine">Tick each box as you go. This page remembers where you stopped.</p>
+    </div>
+  </section>
+  <section class="band">
+    <div class="wrap steps" id="steps"></div>
+  </section>
+
+  <section class="band dark" id="test">
+    <div class="wrap two">
+      <div id="testStep"></div>
+      <div>
+        <h3>What travels over the wire</h3>
+        <p style="color:#b3a99c">UART at 115200 baud. Every board reply starts with <code>#</code>.</p>
+        <div class="chat" id="chat"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="band" id="fix">
+    <div class="wrap">
+      <h2>When something's off</h2>
+      <div class="scroll">
+        <table class="stack">
+          <thead><tr><th>Symptom</th><th>Likely cause</th><th>Fix</th></tr></thead>
+          <tbody id="fixes"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section class="band" id="publish" style="background:var(--or2)">
+    <div class="wrap">
+      <h2>For maintainers: cutting a release</h2>
+      <p class="lead">A GitHub Release carries both files. The Flipper Apps Catalog builds only the app, from source at a pinned commit.</p>
+      <div class="flow" id="flow"></div>
+      <div class="two">
+        <div>
+          <h3>GitHub Release</h3>
+          <div class="cmd"><button class="copy" type="button">Copy</button><pre><code><span class="c">git tag</span> v0.1.0
+<span class="c">git push</span> origin v0.1.0
+<span class="c">gh release create</span> v0.1.0 \
+  esp32_firmware/wifi_survey_esp32s2_merged.bin \
+  flipper_app/dist/wifi_survey.fap \
+  --title "v0.1.0" \
+  --notes "Built for official Flipper firmware 1.5.x"</code></pre></div>
+          <p>This page is served by GitHub Pages from <code>docs/</code> on <code>main</code>: Settings → Pages → Deploy from a branch.</p>
+        </div>
+        <div>
+          <h3>Before submitting to the catalog</h3>
+          <ul class="list" id="cat"></ul>
+          <p style="margin-top:14px">Then open a PR with a manifest to <a href="https://github.com/flipperdevices/flipper-application-catalog">flipperdevices/flipper-application-catalog</a>. Their contributing guide lists the exact fields.</p>
+          <p class="note">The catalog ships only the <code>.fap</code>. People still flash the board themselves, so link the Release from the app description.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="band">
+  <div class="wrap">
+    <p>Passive only: the firmware listens and never sends deauth, beacon or attack frames. Only survey networks you own or have permission to test. MIT licensed. Not affiliated with Flipper Devices; "Flipper Zero" is their trademark.</p>
+  </div>
+</footer>
+
+<script type="module" src="https://unpkg.com/esp-web-tools@10.5.2/dist/web/install-button.js?module"></script>
+<script>
+{
+  const REPO = 'https://github.com/ikidnapmyself/flipper-wifi-audit';
+  const KEY = 'fwa-setup-v1';
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const hl = s => esc(s).split('\n').map(l => l.startsWith('#') ? `<span class="h">${l}</span>` : l.replace(/^(\S+)/, '<span class="c">$1</span>')).join('\n');
+  const cmd = s => `<div class="cmd"><button class="copy" type="button">Copy</button><pre><code>${hl(s)}</code></pre></div>`;
+
+  const steps = [
+    { n:'1', id:'get', t:'Download the app',
+      p:'One file goes on the Flipper. The board firmware comes later, straight from this page.',
+      items:[
+        { id:'dl', t:'Download <code>wifi_survey.fap</code>',
+          why:'This is the Flipper app. Keep it somewhere easy to find, such as Downloads.',
+          html:`<div class="dl"><a class="btn alt" href="${REPO}/releases/latest/download/wifi_survey.fap">Download the app</a> <a class="more" style="color:inherit" href="${REPO}/releases/latest">All release files ›</a></div>` },
+      ],
+      extra:{ h:'Prefer the terminal? Install esptool and ufbt', html:`<p>Only needed if you flash with esptool or install with ufbt. The browser and qFlipper need nothing.</p>
+        ${cmd('# uv, if you don\'t have it (macOS and Linux)\ncurl -LsSf https://astral.sh/uv/install.sh | sh\n\nuv tool install esptool   # flashes the board\nuv tool install ufbt      # builds and installs Flipper apps\nesptool version && ufbt status')}
+        <p>Not found? Open a new terminal so it picks up <code>~/.local/bin</code>. Windows: <code>powershell -c "irm https://astral.sh/uv/install.ps1 | iex"</code>. For esptool, also grab <a href="${REPO}/releases/latest/download/wifi_survey_esp32s2_merged.bin">the firmware file</a>.</p>
+        <h3 style="margin-top:16px">Building from source</h3>
+        ${cmd(`git clone ${REPO}\ncd flipper-wifi-audit/esp32_firmware\nidf.py set-target esp32s2 && idf.py build\ncd build && esptool --chip esp32s2 merge_bin \\\n  -o ../wifi_survey_esp32s2_merged.bin @flash_args\ncd ../../flipper_app && ufbt`)}
+        <p>Needs ESP-IDF 5.3. The app lands in <code>flipper_app/dist/wifi_survey.fap</code>.</p>` } },
+    
+    { n:'2', id:'flash', t:'Flash the Wi-Fi devboard',
+      p:'The board is flashed on its own, straight from your computer. The Flipper is not part of this step.',
+      warn:'This replaces the board\'s stock Black Magic debugger firmware. Flipper\'s docs explain how to put it back.',
+      items:[
+        { id:'off', t:'Switch the Flipper off',
+          why:'Or at least close every app. Pulling the board off a running Flipper usually works, but off is safer for both.' },
+        { id:'pull', t:'Pull the devboard off the Flipper',
+          why:'Grip the board, not the Flipper\'s top edge, and rock it gently along its length as you pull. Don\'t twist it, or you\'ll bend header pins.' },
+        { id:'cable', t:'Connect the devboard to your computer with a USB-C data cable',
+          why:'The board takes its power from USB. A charge-only cable is the most common reason nothing shows up. If one cable fails, try another before anything else.' },
+        { id:'boot', t:'Put the board into download mode',
+          btns:[['1','Hold BOOT'],['2','Press and release RESET'],['3','Release BOOT']],
+          why:'Both buttons are labelled on the board. Another way: hold BOOT while you plug the cable in, then let go.' },
+        { id:'write', t:'Write the firmware',
+          why:'Pick one route. The browser needs nothing installed. The terminal needs esptool from step 1.',
+          html:`<div class="web">
+            <h3>In the browser</h3>
+            <esp-web-install-button manifest="firmware/manifest.json">
+              <button slot="activate" class="flash" type="button">Flash in browser</button>
+              <p slot="unsupported" class="nosup">This browser can't talk to USB devices. Use Chrome or Edge on a desktop, or the terminal route.</p>
+              <p slot="not-allowed" class="nosup">The web flasher only works over HTTPS. Open this page from GitHub Pages.</p>
+            </esp-web-install-button>
+            <ol class="mini">
+              <li>Click <b>Flash in browser</b> and pick the port that just appeared: <code>usbmodem…</code> on macOS, <code>ttyACM…</code> on Linux, <code>COM…</code> on Windows.</li>
+              <li>Accept the erase prompt. Old settings on the board aren't needed.</li>
+              <li>Wait for <b>Installation complete</b>, about 30 seconds. An error after that point is normal for this chip; go to the next box.</li>
+            </ol>
+          </div>
+          <details><summary>Or from a terminal with esptool</summary>
+            <p>Find the board's port. Run it before and after download mode if several devices are plugged in. On Windows, look for a new COM port in Device Manager under Ports.</p>
+            ${cmd('ls /dev/cu.usb*     # macOS: look for usbmodem…\nls /dev/ttyACM*     # Linux')}
+            <p>Then write the file, from the folder that holds it, with your port:</p>
+            ${cmd('esptool --chip esp32s2 --port /dev/cu.usbmodem01 \\\n  write_flash 0x0 wifi_survey_esp32s2_merged.bin')}
+            <p>It ends with <code>Hash of data verified.</code> On esptool 4.x the command is <code>esptool.py</code>.</p>
+          </details>` },
+        { id:'reset', t:'Press RESET to start the new firmware',
+          why:'In download mode this chip can\'t always reset itself over USB, so the flasher may warn or show an error at the end. That\'s expected.' },
+        { id:'back', t:'Unplug USB and put the board back on the Flipper',
+          why:'Same way round as it came off. Line the header up with the Flipper\'s top GPIO row so every pin sits in a socket, then press it fully home.' },
+      ] },
+
+    { n:'3', id:'install', t:'Install the app on the Flipper',
+      p:'The app needs official Flipper firmware 1.5.x. Other firmwares may work if they share the same API version.',
+      items:[
+        { id:'fw', t:'Check the Flipper\'s firmware version',
+          why:'qFlipper shows it on the device screen. Update there if you\'re behind. An older or newer version causes an "API mismatch" when the app opens.' },
+        { id:'conn', t:'Switch the Flipper on and connect it by USB-C',
+          why:'The devboard can stay on the GPIO header for this.' },
+        { id:'copy', t:'Copy the app onto the SD card',
+          why:'<b>With qFlipper:</b> open the file manager, go to <code>SD Card/apps/GPIO/</code> and drop <code>wifi_survey.fap</code> in. <b>With ufbt, from a clone:</b> quit qFlipper first, since it holds the serial port.',
+          c:'cd flipper-wifi-audit/flipper_app\nufbt update    # once per firmware version\nufbt launch    # builds, copies to SD and starts the app' },
+        { id:'open', t:'Open it: Apps → GPIO → Wi-Fi Survey',
+          why:'If it opens without an error, the app side is done.' },
+      ] },
+  ];
+
+  const test = { n:'4', id:'test-s', t:'Smoke test', dark:true,
+    p:'Board on the Flipper, app open. If your own network shows up, both halves are talking.',
+    items:[
+      { id:'scan', t:'Open Scan & pick my networks',
+        why:'The Flipper sends PING, then SCAN. A "no board" message means the firmware isn\'t running: redo step 2.' },
+      { id:'seen', t:'Your network appears within a few seconds',
+        why:'Only 2.4 GHz networks show. 5 GHz and 6 GHz are invisible to the ESP32-S2.' },
+      { id:'mine', t:'Press OK on your network to mark it [*]',
+        why:'Marked networks are what the signal meter and security check use.' },
+      { id:'meter', t:'Open Signal meter and walk a few steps',
+        why:'The dBm number should move as you go. Above -60 is good, below -75 is weak.' },
+    ] };
+
+  let done = {};
+  try { done = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { done = {}; }
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(done)); } catch {} };
+
+  const renderItem = (s, it) => {
+    const id = `${s.id}-${it.id}`;
+    return `<li class="item${done[id] ? ' on' : ''}" data-id="${id}">
+      <input type="checkbox" id="cb-${id}"${done[id] ? ' checked' : ''}>
+      <div>
+        <label for="cb-${id}">${it.t}</label>
+        ${it.btns ? `<div class="btns">${it.btns.map(([k,v]) => `<span><b>${k}</b>${v}</span>`).join('')}</div>` : ''}
+        ${it.why ? `<p class="why">${it.why}</p>` : ''}
+        ${it.c ? cmd(it.c) : ''}
+        ${it.html || ''}
+      </div>
+    </li>`;
+  };
+  const renderStep = s => `
+    <article class="step" id="${s.id}" data-step="${s.id}">
+      <div class="num">${s.n}</div>
+      <div class="body">
+        <h2>${s.t}</h2>
+        <div class="meta" data-meta></div>
+        ${s.p ? `<p style="margin-top:8px">${s.p}</p>` : ''}
+        ${s.warn ? `<p class="note">${s.warn}</p>` : ''}
+        <ul class="items">${s.items.map(it => renderItem(s, it)).join('')}</ul>
+        ${s.extra ? `<details><summary>${s.extra.h}</summary>${s.extra.html}</details>` : ''}
+      </div>
+    </article>`;
+
+  document.getElementById('steps').innerHTML = steps.map(renderStep).join('');
+  document.getElementById('testStep').innerHTML = renderStep(test).replace('class="step"', 'class="step" style="grid-template-columns:minmax(0,1fr)"') + '<div class="win" id="win">All set. Walk your rooms, then run the security check.<div class="cta"><a class="btn" href="index.html#use">Learn the six tools</a><a class="more" href="checkup.html">Open the checkup ›</a></div></div>';
+
+  const update = () => {
+    const all = [...document.querySelectorAll('.item')];
+    const n = all.filter(li => done[li.dataset.id]).length;
+    document.getElementById('fill').style.width = (all.length ? n / all.length * 100 : 0) + '%';
+    document.getElementById('count').textContent = `${n} / ${all.length} done`;
+    document.querySelectorAll('[data-step]').forEach(st => {
+      const its = [...st.querySelectorAll('.item')];
+      const k = its.filter(li => done[li.dataset.id]).length;
+      st.classList.toggle('done', k === its.length);
+      st.querySelector('[data-meta]').textContent = k === its.length ? 'Done' : `${k} of ${its.length}`;
+    });
+    document.getElementById('win').classList.toggle('show', n === all.length);
+  };
+
+  document.addEventListener('change', e => {
+    const li = e.target.closest('.item');
+    if (!li) return;
+    if (e.target.checked) done[li.dataset.id] = 1; else delete done[li.dataset.id];
+    li.classList.toggle('on', e.target.checked);
+    save(); update();
+  });
+
+  document.getElementById('reset').addEventListener('click', () => {
+    done = {}; save();
+    document.querySelectorAll('.item').forEach(li => { li.classList.remove('on'); li.querySelector('input').checked = false; });
+    update();
+  });
+
+  document.addEventListener('click', async e => {
+    const b = e.target.closest('.copy');
+    if (!b) return;
+    const text = b.parentElement.querySelector('code').textContent;
+    try { await navigator.clipboard.writeText(text); b.textContent = 'Copied'; }
+    catch { b.textContent = 'Select'; }
+    setTimeout(() => { b.textContent = 'Copy'; }, 1500);
+  });
+
+  const chat = [
+    ['f','Flipper','PING'],['b','Board','#READY|1'],['f','Flipper','SCAN'],
+    ['b','Board','#AP|bssid|ch|rssi|auth|…|ssid'],['b','Board','#SCANEND|n'],
+    ['f','Flipper','TRACK <bssid> <ch>'],['b','Board','#RSSI|bssid|avg|min|max|n'],
+  ];
+  document.getElementById('chat').innerHTML = chat.map(([k,w,m]) => `<div class="${k}"><small>${w}</small>${esc(m)}</div>`).join('');
+
+  const fixes = [
+    ['No board, or no reply to PING','Old firmware still on the board','Redo step 2'],
+    ['No new serial port appears','Charge-only cable, or not in download mode','Swap the cable, then hold BOOT and tap RESET again'],
+    ['esptool or the browser can\'t connect','Board left download mode','Redo BOOT + RESET and flash right away'],
+    ['No Flash in browser button','Browser without Web Serial (Safari, Firefox, phones)','Use Chrome or Edge on a desktop, or esptool'],
+    ['Port missing from the browser\'s list','Another app holds the port','Close Arduino, esptool or other serial monitors and retry'],
+    ['Scan finds nothing','Board not fully seated','Press it fully onto the header and restart the app'],
+    ['Some networks missing','They are on 5 GHz','Expected. The ESP32-S2 hears 2.4 GHz only'],
+    ['ufbt can\'t find the Flipper','qFlipper holds the serial port','Quit qFlipper and run it again'],
+    ['API mismatch when the app opens','Flipper firmware differs from the app\'s SDK','Update the Flipper, or rebuild with a matching ufbt channel'],
+    ['Deauth guard stays on "Listening..."','Board runs firmware older than 0.2','Flash the latest firmware from step 2'],
+    ['Deauth guard: no beacons, move closer','Router out of range on that channel','Move the Flipper nearer the router'],
+  ];
+  document.getElementById('fixes').innerHTML = fixes.map(r => `<tr>${r.map(c => `<td>${esc(c)}</td>`).join('')}</tr>`).join('');
+
+  const flow = [
+    ['Bump version','fap_version in application.fam'],
+    ['Build both','.bin with ESP-IDF, .fap with ufbt'],
+    ['Web flasher','copy the .bin to docs/firmware/, bump manifest.json'],
+    ['Tag','git tag, push the tag'],
+    ['Release','gh release create with both files'],
+  ];
+  document.getElementById('flow').innerHTML = flow.map(([b,s]) => `<div><b>${b}</b><span>${s}</span></div>`).join('');
+
+  const cat = [
+    'Screenshots taken with qFlipper',
+    'A short app README and changelog',
+    'README says it needs the Wi-Fi devboard with this firmware',
+    'Builds cleanly with ufbt on the current release SDK',
+  ];
+  document.getElementById('cat').innerHTML = cat.map(c => `<li>${esc(c)}</li>`).join('');
+
+  const NS = 'http://www.w3.org/2000/svg';
+  document.querySelectorAll('.bars').forEach(g => {
+    const v = g.dataset.v.split(',').map(Number);
+    const meter = g.dataset.kind === 'meter';
+    v.forEach((n, i) => {
+      const x = 127 - (v.length - 1 - i);
+      const h = meter ? Math.max(0, Math.min(15, Math.round((n + 90) * 15 / 60))) : Math.min(14, n);
+      if (!h) return;
+      const r = document.createElementNS(NS, 'rect');
+      r.setAttribute('x', x);
+      r.setAttribute('y', (meter ? 54 : 53) - h);
+      r.setAttribute('width', 1);
+      r.setAttribute('height', h);
+      g.appendChild(r);
+    });
+  });
+
+  document.querySelectorAll('.chan').forEach(g => {
+    const load = Array(14).fill(0);
+    g.dataset.v.split(',').map(p => p.split(':').map(Number)).forEach(([ch, rssi]) => {
+      const w = Math.max(5, Math.min(60, rssi + 95));
+      for (let c = 1; c <= 13; c++) {
+        const d = Math.abs(c - ch);
+        if (d < 5) load[c] += Math.floor(w * (5 - d) / 5);
+      }
+    });
+    const peak = Math.max(1, ...load), mine = Number(g.dataset.mine);
+    const box = (x, y, w, h, frame) => {
+      const r = document.createElementNS(NS, 'rect');
+      Object.entries({x, y, width: w, height: h}).forEach(([k, v]) => r.setAttribute(k, v));
+      if (frame) { r.setAttribute('fill', 'none'); r.setAttribute('stroke', '#140a00'); }
+      g.appendChild(r);
+    };
+    for (let c = 1; c <= 13; c++) {
+      const x = 7 + (c - 1) * 9;
+      let h = Math.floor(load[c] * 32 / peak);
+      if (load[c] && h < 1) h = 1;
+      if (c === mine) { box(x - 0.5, 12.5, 8, 31, true); box(x + 2, 14, 3, 3); }
+      if (h) box(x, 44 - h, 7, h);
+    }
+  });
+
+  update();
+}
+</script>
+</body>
+</html>

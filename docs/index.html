@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Flipper Wi-Fi Audit setup</title>
-<meta name="claude:search" content="An illustrated, interactive setup guide for a Flipper Zero Wi-Fi survey and security app that runs with the ESP32-S2 Wi-Fi devboard. Visitors tick off each step of getting the files, flashing the board from the browser or a terminal, installing the app and testing it, and a progress bar tracks how far they are. A usage section shows each tool (signal meter, placement report, security check, deauth guard, evil-twin watch, channel chart) as a drawn Flipper screen with steps and how to read it. Styled in Flipper orange and black with a drawing of a computer cabled to the Flipper and board. Also a project landing page, install checklist or flashing walkthrough.">
+<title>Flipper Wi-Fi Audit</title>
+<meta name="claude:search" content="Home page for Flipper Wi-Fi Audit, a free, passive Wi-Fi toolkit for the Flipper Zero and its ESP32-S2 Wi-Fi devboard. Shows a three-step setup overview, six tools (signal meter, placement report, security check, deauth guard, evil-twin watch, channel chart) as drawn Flipper screens with how to use and read each, and the checkup and heatmap web pages that read results from the Flipper. Styled in Flipper orange and black with pill buttons.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-2 -2 14 14' shape-rendering='crispEdges'%3E%3Crect x='-2' y='-2' width='14' height='14' rx='3' fill='%23ff8200'/%3E%3Cpath d='M2 0h6v1H2zM1 1h1v1H1zM8 1h1v1H8zM0 2h1v1H0zM3 2h4v1H3zM9 2h1v1H9zM2 3h1v1H2zM7 3h1v1H7zM1 4h1v1H1zM4 4h2v1H4zM8 4h1v1H8zM3 5h1v1H3zM6 5h1v1H6zM4 7h2v2H4z' fill='%23140a00'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@600;700&family=Inter:wght@400;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
@@ -28,11 +28,8 @@ code{font:14px/1.5 "JetBrains Mono",ui-monospace,monospace;overflow-wrap:anywher
 .hero .wrap{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(20px,3vw,48px);align-items:center}
 .hero p{font-size:17px}
 .lead{font-size:18px;font-weight:600}
-.hero svg{width:100%;height:auto;display:block}
+.hero .art{width:100%;height:auto;display:block}
 .cta{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}
-.cta a{display:inline-flex;align-items:center;min-height:44px;padding:0 18px;border-radius:10px;font-weight:700;text-decoration:none;background:#140a00;color:#ffd8ad}
-.cta a+a{background:transparent;color:#140a00;border:2px solid #140a00}
-.cta a:focus-visible{outline:3px solid #140a00;outline-offset:2px}
 [hidden]{display:none!important}
 .site{position:sticky;top:0;z-index:5;background:#140a00;color:#ffd8ad;display:flex;flex-wrap:wrap;align-items:center;gap:6px 18px;padding:8px max(4vw,16px)}
 .site a{color:#ffd8ad;text-decoration:none}
@@ -45,6 +42,7 @@ code{font:14px/1.5 "JetBrains Mono",ui-monospace,monospace;overflow-wrap:anywher
 .sections a{padding:7px 10px;border-radius:8px;font:600 14px Inter,sans-serif}
 .site a:hover,.site a:focus-visible{outline:2px solid var(--or);outline-offset:-2px}
 .pages a[aria-current=page]:hover{outline:none}
+@media(max-width:600px){.site .go{display:none}}
 @media(max-width:760px){.site{position:static}.sections{border-left:0;padding-left:0}}
 .prog{display:flex;align-items:center;gap:12px;flex:1 1 260px}
 .track{flex:1;height:12px;background:#2b1a08;border-radius:99px;overflow:hidden}
@@ -101,6 +99,42 @@ summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:
 .chat .f{background:var(--or);color:#140a00;justify-self:start}
 .chat .b{background:#2b1a08;color:#ffd8ad;justify-self:end;border:1px solid #4a2e10}
 .chat small{display:block;font:600 12px Inter,sans-serif;opacity:.75}
+.home{text-align:center;padding-top:clamp(40px,7vw,96px)}
+.home .wrap{display:block;max-width:980px}
+.eyebrow{font:600 15px "JetBrains Mono",monospace;margin:0 auto 14px;max-width:none}
+.home h1{font-size:clamp(48px,9vw,104px);margin:0 auto 18px}
+.home .sub{font-size:clamp(19px,2.3vw,24px);line-height:1.4;max-width:34ch;margin:0 auto 26px;font-weight:500}
+.home .cta{justify-content:center;gap:12px 22px;margin:0}
+.home .fine{margin:16px auto 0;font-size:14px;max-width:none;opacity:.8}
+.setupart{max-width:760px;margin:24px auto 0;display:block;width:100%;height:auto;background:var(--or);border-radius:24px;padding:clamp(8px,2vw,20px)}
+.journey{list-style:none;padding:0;margin:clamp(32px,5vw,56px) 0 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:14px;text-align:left;counter-reset:j}
+.journey a{display:flex;flex-direction:column;height:100%;background:#140a00;color:#f4ede4;border-radius:22px;padding:16px 18px 18px;text-decoration:none;transition:transform .2s}
+.journey a:hover{transform:translateY(-3px)}
+.journey a:focus-visible{outline:3px solid #140a00;outline-offset:3px}
+.journey svg{width:100%;height:auto;display:block;margin-bottom:12px;border-radius:12px;background:#1f140a}
+.journey b{font:700 15px "JetBrains Mono",monospace;color:var(--or)}
+.journey h3{font-size:24px;margin:2px 0 6px}
+.journey p{color:#b3a99c;font-size:15px;flex:1;margin:0 0 12px}
+.journey span{font-weight:600;color:#ffd8ad}
+@media(max-width:640px){.journey{grid-template-columns:1fr 1fr;gap:10px}.journey p{display:none}.journey a{padding:10px 12px 14px;border-radius:18px}.journey h3{font-size:19px}.journey span{font-size:14px}}
+.home .wrap{max-width:1240px}
+.home h1{max-width:980px}.home .sub{max-width:40ch}
+.center{text-align:center}
+.center h2{font-size:clamp(32px,4.6vw,52px)}
+.center p{margin-inline:auto}
+.trio{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:16px;margin:28px 0}
+.trio article{background:var(--panel);border-radius:20px;padding:24px;text-align:left}
+.trio b{font:700 40px/1 "Pixelify Sans",sans-serif;color:var(--or);display:block;margin-bottom:10px}
+.trio h3{margin-bottom:6px}
+.trio p{color:var(--mute);margin:0}
+.duo{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:16px;margin-top:28px}
+.duo article{background:#140a00;color:#f4ede4;border-radius:24px;padding:clamp(22px,3vw,36px);text-align:left;display:flex;flex-direction:column}
+.duo p{color:#b3a99c;flex:1}
+.duo .btn{background:var(--or);color:#140a00}
+.duo .more{color:#ffd8ad}
+.final{background:var(--or);color:#140a00;text-align:center}
+.final h2{font-size:clamp(34px,5vw,56px)}
+.final .cta{justify-content:center;gap:12px 22px}
 .win{display:none;margin-top:20px;background:var(--or);color:#140a00;border-radius:12px;padding:16px 20px;font-weight:700;font-size:18px}
 .win.show{display:block}
 table{border-collapse:collapse;width:100%;font-size:15px}
@@ -129,25 +163,96 @@ footer{font-size:14px;color:var(--mute)}
 .bdg{font:700 12px "JetBrains Mono",monospace;background:var(--ink);color:var(--bg);border-radius:4px;padding:1px 6px}
 .scroll{overflow-x:auto}
 @media(max-width:820px){.hero .wrap,.tool{grid-template-columns:minmax(0,1fr)}.step{grid-template-columns:minmax(0,1fr);gap:10px}.num{width:56px;height:56px;font-size:34px;border-radius:12px}.flow div,.flow div:first-child,.flow div:last-child{border-radius:0;border-right:0;border-bottom:4px solid var(--or2)}.item{padding:10px 4px}}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:46px;padding:0 24px;border-radius:980px;font:600 17px Inter,sans-serif;text-decoration:none;background:#140a00;color:#ffd8ad;border:0;cursor:pointer}
+.btn:hover{filter:brightness(1.25)}
+.btn.alt{background:var(--or);color:#140a00}
+.more{display:inline-flex;align-items:center;min-height:46px;padding:0 6px;font:600 17px Inter,sans-serif;text-decoration:none;color:#140a00}
+.more:hover{text-decoration:underline}
+.btn:focus-visible,.more:focus-visible{outline:3px solid currentColor;outline-offset:3px}
+.go{margin-left:auto;min-height:34px;padding:0 16px;font-size:14px;background:var(--or);color:#140a00}
+.site .go{color:#140a00}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute);font-weight:600}.stack td:empty{display:none}}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
 <body>
+<body>
+<header class="site">
+  <a class="logo" href="index.html"><svg viewBox="0 0 10 10" shape-rendering="crispEdges" aria-hidden="true"><path d="M2 0h6v1H2zM1 1h1v1H1zM8 1h1v1H8zM0 2h1v1H0zM3 2h4v1H3zM9 2h1v1H9zM2 3h1v1H2zM7 3h1v1H7zM1 4h1v1H1zM4 4h2v1H4zM8 4h1v1H8zM3 5h1v1H3zM6 5h1v1H6zM4 7h2v2H4z" fill="currentColor"/></svg>Flipper Wi-Fi Audit</a>
+  <nav class="pages" aria-label="Pages"><a href="index.html" aria-current="page">Home</a><a href="setup.html">Setup</a><a href="checkup.html">Checkup</a><a href="heatmap.html">Heatmap</a></nav>
+  <a class="btn go" href="setup.html">Get started</a>
+</header>
 
-<header class="band hero">
+<header class="band hero home">
   <div class="wrap">
-    <div>
-      <h1 class="brand"><svg viewBox="0 0 10 10" shape-rendering="crispEdges" aria-hidden="true"><path d="M2 0h6v1H2zM1 1h1v1H1zM8 1h1v1H8zM0 2h1v1H0zM3 2h4v1H3zM9 2h1v1H9zM2 3h1v1H2zM7 3h1v1H7zM1 4h1v1H1zM4 4h2v1H4zM8 4h1v1H8zM3 5h1v1H3zM6 5h1v1H6zM4 7h2v2H4z" fill="currentColor"/></svg>Flipper Wi-Fi Audit</h1>
-      <p class="lead">Signal maps, router placement, a Wi-Fi security grade and alarms for deauth attacks and evil twins on your own network, with a Flipper Zero and its Wi-Fi devboard.</p>
-      <p>Two files, two devices, about ten minutes. Tick each box as you go; this page remembers where you stopped.</p>
-      <div class="cta">
-        <a href="#get">Start setup</a>
-        <a href="https://github.com/ikidnapmyself/flipper-wifi-audit">View on GitHub</a>
-      </div>
+    <p class="eyebrow">For Flipper Zero + Wi-Fi devboard</p>
+    <h1>Know your Wi-Fi.</h1>
+    <p class="sub">Map the signal in every room, grade your router's security and get an alarm when someone attacks your network.</p>
+    <div class="cta">
+      <a class="btn" href="setup.html">Get started</a>
+      <a class="more" href="checkup.html?sample">See a sample report ›</a>
     </div>
-    <svg viewBox="0 0 900 470" role="img" aria-label="A computer connected by USB-C cables to a Flipper Zero and to the Wi-Fi devboard, with the board plugged into the Flipper's GPIO header">
+    <p class="fine">Free and open source · Listen-only, never attacks · About ten minutes to set up</p>
+    <ol class="journey" aria-label="How it works, start to finish">
+      <li><a href="setup.html">
+        <svg viewBox="0 0 200 120" aria-hidden="true">
+          <rect x="18" y="22" width="92" height="56" rx="6" fill="#2b1a08"/><rect x="24" y="28" width="80" height="44" rx="3" fill="#060403"/>
+          <text x="30" y="44" font-family="JetBrains Mono,monospace" font-size="8" fill="#ff9f45">$ <tspan fill="#f4ede4">flash</tspan></text>
+          <text x="30" y="58" font-family="JetBrains Mono,monospace" font-size="8" fill="#4fd08a">verified</text>
+          <rect x="10" y="78" width="108" height="6" rx="3" fill="#6b5d4f"/>
+          <path d="M110 60 C 135 60, 130 40, 142 38" fill="none" stroke="#ff8200" stroke-width="3"/>
+          <rect x="132" y="16" width="56" height="36" rx="13" fill="#f4ede4"/><rect x="140" y="23" width="26" height="18" rx="2" fill="#ff8200"/><circle cx="177" cy="32" r="6" fill="#2b1a08"/>
+          <rect x="138" y="62" width="44" height="30" rx="4" fill="#2b1a08"/><rect x="156" y="68" width="20" height="18" rx="2" fill="#a9a6a0"/>
+          <path d="M160 52 L160 62" stroke="#ff8200" stroke-width="2" stroke-dasharray="3 3"/>
+        </svg>
+        <b>1</b><h3>Set up</h3><p>Flash the board from your browser and copy the app. About ten minutes.</p><span>Start setup ›</span>
+      </a></li>
+      <li><a href="#use-meter">
+        <svg viewBox="0 0 200 120" aria-hidden="true">
+          <rect x="30" y="12" width="140" height="96" rx="14" fill="#2b1a08"/><rect x="40" y="22" width="120" height="70" rx="3" fill="#ff8a10"/>
+          <g fill="#140a00" font-family="Pixelify Sans,monospace"><text x="46" y="34" font-size="9">Kitchen</text><text x="46" y="56" font-size="20" font-weight="700">-52</text><text x="96" y="50" font-size="11" font-weight="700">Good</text>
+          <rect x="46" y="62" width="108" height="5" fill="none" stroke="#140a00"/><rect x="46" y="62" width="68" height="5"/>
+          <path d="M46 86 V80 H52 V78 H58 V76 H64 V79 H70 V74 H76 V75 H82 V72 H88 V76 H94 V73 H100 V70 H106 V74 H112 V71 H118 V73 H124 V69 H130 V72 H136 V70 H142 V71 H148 V69 H154 V86Z"/></g>
+        </svg>
+        <b>2</b><h3>Walk and scan</h3><p>Save a reading in every room. The Flipper also grades your router and watches for attacks.</p><span>See the six tools ›</span>
+      </a></li>
+      <li><a href="checkup.html?sample">
+        <svg viewBox="0 0 200 120" aria-hidden="true">
+          <rect x="14" y="14" width="172" height="92" rx="10" fill="#f4ede4"/>
+          <rect x="24" y="24" width="44" height="44" rx="8" fill="#0f7a3d"/><text x="46" y="57" text-anchor="middle" font-family="Inter,sans-serif" font-weight="800" font-size="30" fill="#fff">B</text>
+          <text x="24" y="86" font-family="Inter,sans-serif" font-weight="700" font-size="11" fill="#140a00">78/100</text>
+          <g font-family="Inter,sans-serif" font-size="9" fill="#140a00">
+            <rect x="80" y="26" width="24" height="11" rx="2" fill="#d4380d"/><text x="108" y="35">Turn off WPS</text>
+            <rect x="80" y="44" width="24" height="11" rx="2" fill="#ff8200"/><text x="108" y="53">Turn on PMF</text>
+            <rect x="80" y="62" width="24" height="11" rx="2" fill="#e0b400"/><text x="108" y="71">Use ch 11</text>
+            <rect x="80" y="80" width="24" height="11" rx="2" fill="#0f7a3d"/><text x="108" y="89">WPA3 on</text>
+          </g>
+        </svg>
+        <b>3</b><h3>Check</h3><p>Plug the Flipper in. The checkup page reads it and gives you one to-do list.</p><span>Try the checkup ›</span>
+      </a></li>
+      <li><a href="heatmap.html?sample">
+        <svg viewBox="0 0 200 120" aria-hidden="true">
+          <defs><radialGradient id="jh" cx="34%" cy="42%" r="70%"><stop offset="0" stop-color="#1aa053"/><stop offset=".4" stop-color="#9bd14b"/><stop offset=".65" stop-color="#f2c230"/><stop offset="1" stop-color="#d4380d"/></radialGradient></defs>
+          <rect x="14" y="14" width="172" height="92" rx="6" fill="url(#jh)"/>
+          <g fill="none" stroke="#140a00" stroke-width="3"><rect x="14" y="14" width="172" height="92" rx="6"/><path d="M90 14 V58 M90 76 V106 M14 62 H60 M76 62 H90 M140 14 V44 M140 60 V106"/></g>
+          <g font-family="Inter,sans-serif" font-weight="700" font-size="8" fill="#140a00">
+            <circle cx="52" cy="38" r="7" fill="#140a00"/><path d="M48 38 h8 M52 34 v8" stroke="#ff8200" stroke-width="2"/>
+            <circle cx="115" cy="34" r="4"/><text x="104" y="52">Bed</text><circle cx="165" cy="85" r="4"/><text x="152" y="100">Office</text>
+          </g>
+        </svg>
+        <b>4</b><h3>Map</h3><p>Pin your rooms on a floor plan and see the weak spots, before and after you move the router.</p><span>Try the heatmap ›</span>
+      </a></li>
+    </ol>
+  </div>
+</header>
+
+<main>
+  <section class="band center">
+    <div class="wrap">
+      <h2>Set up in three steps.</h2>
+      <p class="lead">No soldering and no extra tools. Chrome or Edge does the flashing.</p>
+    <svg class="art setupart" viewBox="0 0 900 470" role="img" aria-label="A computer connected by USB-C cables to a Flipper Zero and to the Wi-Fi devboard, with the board plugged into the Flipper's GPIO header">
       <defs>
         <linearGradient id="scr" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a2622"/><stop offset="1" stop-color="#141210"/></linearGradient>
         <linearGradient id="lcd" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffa340"/><stop offset="1" stop-color="#ff8a10"/></linearGradient>
@@ -159,8 +264,8 @@ footer{font-size:14px;color:var(--mute)}
       <ellipse cx="700" cy="432" rx="130" ry="10" fill="#140a00" opacity=".18"/>
       <path d="M330 250 C 470 250, 470 110, 548 118" fill="none" stroke="#140a00" stroke-width="7" stroke-linecap="round"/>
       <path d="M330 300 C 450 300, 470 380, 586 370" fill="none" stroke="#140a00" stroke-width="7" stroke-linecap="round"/>
-      <rect x="470" y="86" width="150" height="36" rx="18" fill="#140a00"/>
-      <text x="545" y="110" text-anchor="middle" font-family="JetBrains Mono,monospace" font-size="18" fill="#ffd8ad">.fap → app</text>
+      <rect x="384" y="150" width="150" height="36" rx="18" fill="#140a00"/>
+      <text x="459" y="174" text-anchor="middle" font-family="JetBrains Mono,monospace" font-size="18" fill="#ffd8ad">.fap → app</text>
       <rect x="420" y="380" width="148" height="36" rx="18" fill="#140a00"/>
       <text x="494" y="404" text-anchor="middle" font-family="JetBrains Mono,monospace" font-size="18" fill="#ffd8ad">.bin → board</text>
       <rect x="30" y="60" width="320" height="220" rx="16" fill="#1b1815"/>
@@ -204,39 +309,18 @@ footer{font-size:14px;color:var(--mute)}
       <text x="632" y="390" text-anchor="middle" font-family="Inter,sans-serif" font-size="11" font-weight="700" fill="#140a00">RESET</text>
       <text x="706" y="458" text-anchor="middle" font-family="Inter,sans-serif" font-weight="700" font-size="22" fill="#140a00">Wi-Fi devboard</text>
     </svg>
-  </div>
-</header>
-
-<header class="site">
-  <a class="logo" href="index.html"><svg viewBox="0 0 10 10" shape-rendering="crispEdges" aria-hidden="true"><path d="M2 0h6v1H2zM1 1h1v1H1zM8 1h1v1H8zM0 2h1v1H0zM3 2h4v1H3zM9 2h1v1H9zM2 3h1v1H2zM7 3h1v1H7zM1 4h1v1H1zM4 4h2v1H4zM8 4h1v1H8zM3 5h1v1H3zM6 5h1v1H6zM4 7h2v2H4z" fill="currentColor"/></svg>Flipper Wi-Fi Audit</a>
-  <nav class="pages" aria-label="Pages"><a href="index.html" aria-current="page">Setup guide</a><a href="checkup.html">Checkup</a><a href="heatmap.html">Heatmap</a></nav>
-  <nav class="sections" aria-label="Sections on this page"><a href="#get">0 Get</a><a href="#flash">1 Flash</a><a href="#install">2 Install</a><a href="#test">3 Test</a><a href="#use">Use it</a><a href="#fix">Fixes</a><a href="#publish">Maintainers</a></nav>
-  <div class="prog">
-    <div class="track" aria-hidden="true"><div class="fill" id="fill"></div></div>
-    <output id="count" aria-live="polite">0 / 0</output>
-    <button class="reset" id="reset" type="button">Reset</button>
-  </div>
-</header>
-
-<main>
-  <section class="band">
-    <div class="wrap steps" id="steps"></div>
-  </section>
-
-  <section class="band dark" id="test">
-    <div class="wrap two">
-      <div id="testStep"></div>
-      <div>
-        <h3>What travels over the wire</h3>
-        <p style="color:#b3a99c">UART at 115200 baud. Every board reply starts with <code>#</code>.</p>
-        <div class="chat" id="chat"></div>
+      <div class="trio">
+        <article><b>1</b><h3>Download</h3><p>Grab the Flipper app, one small file.</p></article>
+        <article><b>2</b><h3>Flash the board</h3><p>Plug the Wi-Fi devboard into your computer and flash it from the setup page.</p></article>
+        <article><b>3</b><h3>Install and scan</h3><p>Copy the app with qFlipper, open it and mark your networks.</p></article>
       </div>
+      <div class="cta" style="justify-content:center;gap:12px 22px"><a class="btn alt" href="setup.html">Start setup</a><a class="more" style="color:inherit" href="https://github.com/ikidnapmyself/flipper-wifi-audit/releases/latest">Download the files ›</a></div>
     </div>
   </section>
 
   <section class="band use" id="use">
     <div class="wrap">
-      <h2>Use it: six tools, one menu</h2>
+      <h2>Six tools, one menu</h2>
       <p class="lead">Every tool starts from the same place. Open <b>Wi-Fi Survey</b>, run <b>Scan &amp; pick my networks</b>, and press OK on each network that's yours so it shows <code>[*]</code>. You only do this once. The Flipper remembers your picks and scans by itself each time the app opens, so after that you go straight to a tool.</p>
       <p>The screens below are drawn to match the Flipper's 128×64 display. Sample values.</p>
 
@@ -446,42 +530,22 @@ footer{font-size:14px;color:var(--mute)}
     </div>
   </section>
 
-  <section class="band" id="fix">
+  <section class="band center" id="results">
     <div class="wrap">
-      <h2>When something's off</h2>
-      <div class="scroll">
-        <table class="stack">
-          <thead><tr><th>Symptom</th><th>Likely cause</th><th>Fix</th></tr></thead>
-          <tbody id="fixes"></tbody>
-        </table>
+      <h2>See it all on your computer.</h2>
+      <p class="lead">Plug the Flipper in and these pages read its results over USB. Nothing is uploaded.</p>
+      <div class="duo">
+        <article><h3>Checkup</h3><p>Security grades, one combined to-do list, room coverage, deauth attacks over time, evil-twin finds and channel crowding.</p><div class="cta"><a class="btn" href="checkup.html">Open checkup</a><a class="more" href="checkup.html?sample">Try with sample data ›</a></div></article>
+        <article><h3>Heatmap</h3><p>Drop in a floor plan, place your rooms and see where the signal is strong or weak, before and after you move the router.</p><div class="cta"><a class="btn" href="heatmap.html">Open heatmap</a><a class="more" href="heatmap.html?sample">Try with sample data ›</a></div></article>
       </div>
     </div>
   </section>
 
-  <section class="band" id="publish" style="background:var(--or2)">
+  <section class="band final">
     <div class="wrap">
-      <h2>For maintainers: cutting a release</h2>
-      <p class="lead">A GitHub Release carries both files. The Flipper Apps Catalog builds only the app, from source at a pinned commit.</p>
-      <div class="flow" id="flow"></div>
-      <div class="two">
-        <div>
-          <h3>GitHub Release</h3>
-          <div class="cmd"><button class="copy" type="button">Copy</button><pre><code><span class="c">git tag</span> v0.1.0
-<span class="c">git push</span> origin v0.1.0
-<span class="c">gh release create</span> v0.1.0 \
-  esp32_firmware/wifi_survey_esp32s2_merged.bin \
-  flipper_app/dist/wifi_survey.fap \
-  --title "v0.1.0" \
-  --notes "Built for official Flipper firmware 1.5.x"</code></pre></div>
-          <p>This page is served by GitHub Pages from <code>docs/</code> on <code>main</code>: Settings → Pages → Deploy from a branch.</p>
-        </div>
-        <div>
-          <h3>Before submitting to the catalog</h3>
-          <ul class="list" id="cat"></ul>
-          <p style="margin-top:14px">Then open a PR with a manifest to <a href="https://github.com/flipperdevices/flipper-application-catalog">flipperdevices/flipper-application-catalog</a>. Their contributing guide lists the exact fields.</p>
-          <p class="note">The catalog ships only the <code>.fap</code>. People still flash the board themselves, so link the Release from the app description.</p>
-        </div>
-      </div>
+      <h2>Ready in ten minutes.</h2>
+      <p class="lead" style="margin-inline:auto">Everything you need is on the setup page.</p>
+      <div class="cta"><a class="btn" href="setup.html">Get started</a><a class="more" href="https://github.com/ikidnapmyself/flipper-wifi-audit">View on GitHub ›</a></div>
     </div>
   </section>
 </main>
@@ -492,212 +556,8 @@ footer{font-size:14px;color:var(--mute)}
   </div>
 </footer>
 
-<script type="module" src="https://unpkg.com/esp-web-tools@10.5.2/dist/web/install-button.js?module"></script>
 <script>
 {
-  const REPO = 'https://github.com/ikidnapmyself/flipper-wifi-audit';
-  const KEY = 'fwa-setup-v1';
-  const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  const hl = s => esc(s).split('\n').map(l => l.startsWith('#') ? `<span class="h">${l}</span>` : l.replace(/^(\S+)/, '<span class="c">$1</span>')).join('\n');
-  const cmd = s => `<div class="cmd"><button class="copy" type="button">Copy</button><pre><code>${hl(s)}</code></pre></div>`;
-
-  const steps = [
-    { n:'0', id:'get', t:'Get the files and tools',
-      p:'Flashing in the browser and installing with qFlipper need no tools at all. The command-line route needs two small ones.',
-      items:[
-        { id:'dl', t:`Download both files from the <a href="${REPO}/releases/latest">latest release</a>`,
-          why:'<code>wifi_survey_esp32s2_merged.bin</code> is the board firmware; the browser flasher fetches its own copy, so you only need it for esptool. <code>wifi_survey.fap</code> is the Flipper app.' },
-        { id:'uv', t:'Install uv, if you don\'t have it',
-          c:'# macOS and Linux\ncurl -LsSf https://astral.sh/uv/install.sh | sh',
-          why:'Windows: <code>powershell -c "irm https://astral.sh/uv/install.ps1 | iex"</code>' },
-        { id:'tools', t:'Install esptool and ufbt',
-          c:'uv tool install esptool   # flashes the board\nuv tool install ufbt      # builds and installs Flipper apps',
-          why:'Skip esptool if you flash in the browser. Skip ufbt if you install the app with qFlipper.' },
-        { id:'check', t:'Check that both run',
-          c:'esptool version\nufbt status',
-          why:'Not found? Open a new terminal so it picks up <code>~/.local/bin</code> on your PATH.' },
-      ],
-      extra:{ h:'Building from source instead', c:`git clone ${REPO}\ncd flipper-wifi-audit/esp32_firmware\nidf.py set-target esp32s2 && idf.py build\ncd build && esptool --chip esp32s2 merge_bin \\\n  -o ../wifi_survey_esp32s2_merged.bin @flash_args\ncd ../../flipper_app && ufbt`,
-              p:'Needs ESP-IDF 5.3. The app lands in <code>flipper_app/dist/wifi_survey.fap</code>.' } },
-
-    { n:'1', id:'flash', t:'Flash the Wi-Fi devboard',
-      p:'The board is flashed on its own, straight from your computer. The Flipper is not part of this step.',
-      warn:'This replaces the board\'s stock Black Magic debugger firmware. Flipper\'s docs explain how to put it back.',
-      items:[
-        { id:'off', t:'Switch the Flipper off',
-          why:'Or at least close every app. Pulling the board off a running Flipper usually works, but off is safer for both.' },
-        { id:'pull', t:'Pull the devboard off the Flipper',
-          why:'Grip the board, not the Flipper\'s top edge, and rock it gently along its length as you pull. Don\'t twist it, or you\'ll bend header pins.' },
-        { id:'cable', t:'Connect the devboard to your computer with a USB-C data cable',
-          why:'The board takes its power from USB. A charge-only cable is the most common reason nothing shows up. If one cable fails, try another before anything else.' },
-        { id:'boot', t:'Put the board into download mode',
-          btns:[['1','Hold BOOT'],['2','Press and release RESET'],['3','Release BOOT']],
-          why:'Both buttons are labelled on the board. Another way: hold BOOT while you plug the cable in, then let go.' },
-        { id:'write', t:'Write the firmware',
-          why:'Pick one route. The browser needs nothing installed. The terminal needs esptool from step 0.',
-          html:`<div class="web">
-            <h3>In the browser</h3>
-            <esp-web-install-button manifest="firmware/manifest.json">
-              <button slot="activate" class="flash" type="button">Flash in browser</button>
-              <p slot="unsupported" class="nosup">This browser can't talk to USB devices. Use Chrome or Edge on a desktop, or the terminal route.</p>
-              <p slot="not-allowed" class="nosup">The web flasher only works over HTTPS. Open this page from GitHub Pages.</p>
-            </esp-web-install-button>
-            <ol class="mini">
-              <li>Click <b>Flash in browser</b> and pick the port that just appeared: <code>usbmodem…</code> on macOS, <code>ttyACM…</code> on Linux, <code>COM…</code> on Windows.</li>
-              <li>Accept the erase prompt. Old settings on the board aren't needed.</li>
-              <li>Wait for <b>Installation complete</b>, about 30 seconds. An error after that point is normal for this chip; go to the next box.</li>
-            </ol>
-          </div>
-          <details><summary>Or from a terminal with esptool</summary>
-            <p>Find the board's port. Run it before and after download mode if several devices are plugged in. On Windows, look for a new COM port in Device Manager under Ports.</p>
-            ${cmd('ls /dev/cu.usb*     # macOS: look for usbmodem…\nls /dev/ttyACM*     # Linux')}
-            <p>Then write the file, from the folder that holds it, with your port:</p>
-            ${cmd('esptool --chip esp32s2 --port /dev/cu.usbmodem01 \\\n  write_flash 0x0 wifi_survey_esp32s2_merged.bin')}
-            <p>It ends with <code>Hash of data verified.</code> On esptool 4.x the command is <code>esptool.py</code>.</p>
-          </details>` },
-        { id:'reset', t:'Press RESET to start the new firmware',
-          why:'In download mode this chip can\'t always reset itself over USB, so the flasher may warn or show an error at the end. That\'s expected.' },
-        { id:'back', t:'Unplug USB and put the board back on the Flipper',
-          why:'Same way round as it came off. Line the header up with the Flipper\'s top GPIO row so every pin sits in a socket, then press it fully home.' },
-      ] },
-
-    { n:'2', id:'install', t:'Install the app on the Flipper',
-      p:'The app needs official Flipper firmware 1.5.x. Other firmwares may work if they share the same API version.',
-      items:[
-        { id:'fw', t:'Check the Flipper\'s firmware version',
-          why:'qFlipper shows it on the device screen. Update there if you\'re behind. An older or newer version causes an "API mismatch" when the app opens.' },
-        { id:'conn', t:'Switch the Flipper on and connect it by USB-C',
-          why:'The devboard can stay on the GPIO header for this.' },
-        { id:'copy', t:'Copy the app onto the SD card',
-          why:'<b>With qFlipper:</b> open the file manager, go to <code>SD Card/apps/GPIO/</code> and drop <code>wifi_survey.fap</code> in. <b>With ufbt, from a clone:</b> quit qFlipper first, since it holds the serial port.',
-          c:'cd flipper-wifi-audit/flipper_app\nufbt update    # once per firmware version\nufbt launch    # builds, copies to SD and starts the app' },
-        { id:'open', t:'Open it: Apps → GPIO → Wi-Fi Survey',
-          why:'If it opens without an error, the app side is done.' },
-      ] },
-  ];
-
-  const test = { n:'3', id:'test-s', t:'Smoke test', dark:true,
-    p:'Board on the Flipper, app open. If your own network shows up, both halves are talking.',
-    items:[
-      { id:'scan', t:'Open Scan & pick my networks',
-        why:'The Flipper sends PING, then SCAN. A "no board" message means the firmware isn\'t running: redo step 1.' },
-      { id:'seen', t:'Your network appears within a few seconds',
-        why:'Only 2.4 GHz networks show. 5 GHz and 6 GHz are invisible to the ESP32-S2.' },
-      { id:'mine', t:'Press OK on your network to mark it [*]',
-        why:'Marked networks are what the signal meter and security check use.' },
-      { id:'meter', t:'Open Signal meter and walk a few steps',
-        why:'The dBm number should move as you go. Above -60 is good, below -75 is weak.' },
-    ] };
-
-  let done = {};
-  try { done = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { done = {}; }
-  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(done)); } catch {} };
-
-  const renderItem = (s, it) => {
-    const id = `${s.id}-${it.id}`;
-    return `<li class="item${done[id] ? ' on' : ''}" data-id="${id}">
-      <input type="checkbox" id="cb-${id}"${done[id] ? ' checked' : ''}>
-      <div>
-        <label for="cb-${id}">${it.t}</label>
-        ${it.btns ? `<div class="btns">${it.btns.map(([k,v]) => `<span><b>${k}</b>${v}</span>`).join('')}</div>` : ''}
-        ${it.why ? `<p class="why">${it.why}</p>` : ''}
-        ${it.c ? cmd(it.c) : ''}
-        ${it.html || ''}
-      </div>
-    </li>`;
-  };
-  const renderStep = s => `
-    <article class="step" id="${s.id}" data-step="${s.id}">
-      <div class="num">${s.n}</div>
-      <div class="body">
-        <h2>${s.t}</h2>
-        <div class="meta" data-meta></div>
-        ${s.p ? `<p style="margin-top:8px">${s.p}</p>` : ''}
-        ${s.warn ? `<p class="note">${s.warn}</p>` : ''}
-        <ul class="items">${s.items.map(it => renderItem(s, it)).join('')}</ul>
-        ${s.extra ? `<details><summary>${s.extra.h}</summary><p>${s.extra.p}</p>${cmd(s.extra.c)}</details>` : ''}
-      </div>
-    </article>`;
-
-  document.getElementById('steps').innerHTML = steps.map(renderStep).join('');
-  document.getElementById('testStep').innerHTML = renderStep(test).replace('class="step"', 'class="step" style="grid-template-columns:minmax(0,1fr)"') + '<div class="win" id="win">All set. Walk your rooms, then run the security check.</div>';
-
-  const update = () => {
-    const all = [...document.querySelectorAll('.item')];
-    const n = all.filter(li => done[li.dataset.id]).length;
-    document.getElementById('fill').style.width = (all.length ? n / all.length * 100 : 0) + '%';
-    document.getElementById('count').textContent = `${n} / ${all.length} done`;
-    document.querySelectorAll('[data-step]').forEach(st => {
-      const its = [...st.querySelectorAll('.item')];
-      const k = its.filter(li => done[li.dataset.id]).length;
-      st.classList.toggle('done', k === its.length);
-      st.querySelector('[data-meta]').textContent = k === its.length ? 'Done' : `${k} of ${its.length}`;
-    });
-    document.getElementById('win').classList.toggle('show', n === all.length);
-  };
-
-  document.addEventListener('change', e => {
-    const li = e.target.closest('.item');
-    if (!li) return;
-    if (e.target.checked) done[li.dataset.id] = 1; else delete done[li.dataset.id];
-    li.classList.toggle('on', e.target.checked);
-    save(); update();
-  });
-
-  document.getElementById('reset').addEventListener('click', () => {
-    done = {}; save();
-    document.querySelectorAll('.item').forEach(li => { li.classList.remove('on'); li.querySelector('input').checked = false; });
-    update();
-  });
-
-  document.addEventListener('click', async e => {
-    const b = e.target.closest('.copy');
-    if (!b) return;
-    const text = b.parentElement.querySelector('code').textContent;
-    try { await navigator.clipboard.writeText(text); b.textContent = 'Copied'; }
-    catch { b.textContent = 'Select'; }
-    setTimeout(() => { b.textContent = 'Copy'; }, 1500);
-  });
-
-  const chat = [
-    ['f','Flipper','PING'],['b','Board','#READY|1'],['f','Flipper','SCAN'],
-    ['b','Board','#AP|bssid|ch|rssi|auth|…|ssid'],['b','Board','#SCANEND|n'],
-    ['f','Flipper','TRACK <bssid> <ch>'],['b','Board','#RSSI|bssid|avg|min|max|n'],
-  ];
-  document.getElementById('chat').innerHTML = chat.map(([k,w,m]) => `<div class="${k}"><small>${w}</small>${esc(m)}</div>`).join('');
-
-  const fixes = [
-    ['No board, or no reply to PING','Old firmware still on the board','Redo step 1'],
-    ['No new serial port appears','Charge-only cable, or not in download mode','Swap the cable, then hold BOOT and tap RESET again'],
-    ['esptool or the browser can\'t connect','Board left download mode','Redo BOOT + RESET and flash right away'],
-    ['No Flash in browser button','Browser without Web Serial (Safari, Firefox, phones)','Use Chrome or Edge on a desktop, or esptool'],
-    ['Port missing from the browser\'s list','Another app holds the port','Close Arduino, esptool or other serial monitors and retry'],
-    ['Scan finds nothing','Board not fully seated','Press it fully onto the header and restart the app'],
-    ['Some networks missing','They are on 5 GHz','Expected. The ESP32-S2 hears 2.4 GHz only'],
-    ['ufbt can\'t find the Flipper','qFlipper holds the serial port','Quit qFlipper and run it again'],
-    ['API mismatch when the app opens','Flipper firmware differs from the app\'s SDK','Update the Flipper, or rebuild with a matching ufbt channel'],
-    ['Deauth guard stays on "Listening..."','Board runs firmware older than 0.2','Flash the latest firmware from step 1'],
-    ['Deauth guard: no beacons, move closer','Router out of range on that channel','Move the Flipper nearer the router'],
-  ];
-  document.getElementById('fixes').innerHTML = fixes.map(r => `<tr>${r.map(c => `<td>${esc(c)}</td>`).join('')}</tr>`).join('');
-
-  const flow = [
-    ['Bump version','fap_version in application.fam'],
-    ['Build both','.bin with ESP-IDF, .fap with ufbt'],
-    ['Web flasher','copy the .bin to docs/firmware/, bump manifest.json'],
-    ['Tag','git tag, push the tag'],
-    ['Release','gh release create with both files'],
-  ];
-  document.getElementById('flow').innerHTML = flow.map(([b,s]) => `<div><b>${b}</b><span>${s}</span></div>`).join('');
-
-  const cat = [
-    'Screenshots taken with qFlipper',
-    'A short app README and changelog',
-    'README says it needs the Wi-Fi devboard with this firmware',
-    'Builds cleanly with ufbt on the current release SDK',
-  ];
-  document.getElementById('cat').innerHTML = cat.map(c => `<li>${esc(c)}</li>`).join('');
-
   const NS = 'http://www.w3.org/2000/svg';
   document.querySelectorAll('.bars').forEach(g => {
     const v = g.dataset.v.split(',').map(Number);
@@ -740,7 +600,6 @@ footer{font-size:14px;color:var(--mute)}
     }
   });
 
-  update();
 }
 </script>
 </body>
