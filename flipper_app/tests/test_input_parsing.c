@@ -68,11 +68,71 @@ static void test_uart_line_bounds(void)
     assert(strcmp(line.text, "#READY|1") == 0);
 }
 
+typedef struct {
+    uint8_t bytes[16];
+    size_t length;
+} FakeStream;
+
+static void rx_push(FakeStream* stream, WifiSurveyRxGuard* guard, const char* text)
+{
+    for(; *text; text++) {
+        uint8_t out[2];
+        size_t space = sizeof(stream->bytes) - stream->length;
+        size_t len = wifi_survey_rx_guard(guard, (uint8_t)*text, space, out);
+        for(size_t i = 0; i < len; i++)
+            stream->bytes[stream->length++] = out[i];
+    }
+}
+
+static int rx_drain(FakeStream* stream, WifiSurveyLineBuffer* line, char lines[][32], int count)
+{
+    for(size_t i = 0; i < stream->length; i++) {
+        if(wifi_survey_line_feed(line, stream->bytes[i]) == WifiSurveyLineComplete)
+            strcpy(lines[count++], line->text);
+    }
+    stream->length = 0;
+    return count;
+}
+
+static void test_rx_overflow_drops_one_line(void)
+{
+    FakeStream stream = {0};
+    WifiSurveyRxGuard guard = {0};
+    WifiSurveyLineBuffer line = {0};
+    char lines[4][32];
+    int count = 0;
+
+    rx_push(&stream, &guard, "#L1|x\n#L2|yyyyyyyyyyyyyyy");
+    assert(guard.resync);
+    count = rx_drain(&stream, &line, lines, count);
+    rx_push(&stream, &guard, "yyy\n#SCANEND|3\n");
+    assert(!guard.resync);
+    count = rx_drain(&stream, &line, lines, count);
+
+    assert(count == 2);
+    assert(strcmp(lines[0], "#L1|x") == 0);
+    assert(strcmp(lines[1], "#SCANEND|3") == 0);
+}
+
+static void test_rx_resync_waits_for_room(void)
+{
+    WifiSurveyRxGuard guard = {.resync = true};
+    uint8_t out[2];
+    assert(wifi_survey_rx_guard(&guard, 'a', 8, out) == 0);
+    assert(wifi_survey_rx_guard(&guard, '\n', 1, out) == 0);
+    assert(guard.resync);
+    assert(wifi_survey_rx_guard(&guard, '\n', 2, out) == 2);
+    assert(out[0] == WIFI_SURVEY_RX_POISON && out[1] == '\n');
+    assert(wifi_survey_rx_guard(&guard, '#', 1, out) == 1 && out[0] == '#');
+}
+
 int main(void)
 {
     test_bssid_validation();
     test_integer_validation();
     test_printable_text_bounds();
     test_uart_line_bounds();
+    test_rx_overflow_drops_one_line();
+    test_rx_resync_waits_for_room();
     return 0;
 }

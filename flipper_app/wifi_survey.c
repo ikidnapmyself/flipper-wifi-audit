@@ -73,7 +73,6 @@ typedef enum {
 typedef enum {
     WorkerEvtStop = (1 << 0),
     WorkerEvtRx = (1 << 1),
-    WorkerEvtRxOverflow = (1 << 2),
 } WorkerEvt;
 
 typedef enum {
@@ -210,6 +209,7 @@ typedef struct {
 
     FuriHalSerialHandle* serial;
     FuriStreamBuffer* rx_stream;
+    WifiSurveyRxGuard rx_guard;
     FuriThread* worker;
     FuriMutex* lock;
 
@@ -377,22 +377,13 @@ static void rx_callback(FuriHalSerialHandle* handle, FuriHalSerialRxEvent event,
     App* app = ctx;
     if(event & FuriHalSerialRxEventData) {
         uint8_t b = furi_hal_serial_async_rx(handle);
-        uint32_t evt = furi_stream_buffer_send(app->rx_stream, &b, 1, 0) == 1 ?
-                           WorkerEvtRx :
-                           WorkerEvtRxOverflow;
-        furi_thread_flags_set(furi_thread_get_id(app->worker), evt);
-    }
-}
-
-static void discard_rx_stream(App* app) {
-    uint8_t discarded[64];
-    size_t total = 0;
-    while(total < 2048) {
-        size_t remaining = 2048 - total;
-        size_t capacity = remaining < sizeof(discarded) ? remaining : sizeof(discarded);
-        size_t got = furi_stream_buffer_receive(app->rx_stream, discarded, capacity, 0);
-        if(!got) break;
-        total += got;
+        uint8_t out[2];
+        size_t len = wifi_survey_rx_guard(
+            &app->rx_guard, b, furi_stream_buffer_spaces_available(app->rx_stream), out);
+        if(len) {
+            furi_stream_buffer_send(app->rx_stream, out, len, 0);
+            furi_thread_flags_set(furi_thread_get_id(app->worker), WorkerEvtRx);
+        }
     }
 }
 
@@ -500,9 +491,9 @@ static bool handle_ie_line(App* app, char** f, int n) {
        !wifi_survey_parse_int_field(f[10], 0, 1, &wps) ||
        !wifi_survey_parse_int_field(f[11], 0, 1, &wps_locked) ||
        !wifi_survey_parse_int_field(f[12], 0, 65535, &beacons) ||
-       !wifi_survey_is_printable_text(f[7], sizeof(ap->akms) - 1) ||
-       !wifi_survey_is_printable_text(f[8], sizeof(ap->ie_pairwise) - 1) ||
-       !wifi_survey_is_printable_text(f[9], sizeof(ap->ie_group) - 1)) {
+       !wifi_survey_is_printable_text(f[7], WIFI_SURVEY_UART_LINE_CAPACITY) ||
+       !wifi_survey_is_printable_text(f[8], WIFI_SURVEY_UART_LINE_CAPACITY) ||
+       !wifi_survey_is_printable_text(f[9], WIFI_SURVEY_UART_LINE_CAPACITY)) {
         return false;
     }
     UNUSED(beacons);
@@ -680,7 +671,8 @@ static void handle_line(App* app, char* line) {
             ev = EvScanDone;
         }
     } else if(strcmp(f[0], "#IE") == 0) {
-        if(handle_ie_line(app, f, n)) ev = EvInspectDone;
+        handle_ie_line(app, f, n);
+        ev = EvInspectDone; /* any reply advances the queue, or the check stalls */
     } else if(strcmp(f[0], "#READY") == 0 && n == 2 &&
               wifi_survey_parse_int_field(f[1], 1, 1, &ready)) {
         UNUSED(ready);
@@ -699,28 +691,14 @@ static int32_t worker_thread(void* ctx) {
     WifiSurveyLineBuffer line = {0};
     for(;;) {
         uint32_t evt = furi_thread_flags_wait(
-            WorkerEvtStop | WorkerEvtRx | WorkerEvtRxOverflow, FuriFlagWaitAny, FuriWaitForever);
+            WorkerEvtStop | WorkerEvtRx, FuriFlagWaitAny, FuriWaitForever);
         if(evt & FuriFlagError) continue;
         if(evt & WorkerEvtStop) break;
-        if(evt & WorkerEvtRxOverflow) {
-            wifi_survey_line_discard(&line);
-            discard_rx_stream(app);
-        }
         uint8_t buf[64];
         size_t got;
         while((got = furi_stream_buffer_receive(app->rx_stream, buf, sizeof(buf), 0)) > 0) {
             for(size_t i = 0; i < got; i++) {
-                char c = buf[i];
-                if(c == '\n') {
-                    uint32_t overflow =
-                        furi_thread_flags_wait(WorkerEvtRxOverflow, FuriFlagWaitAny, 0);
-                    if(!(overflow & FuriFlagError) && (overflow & WorkerEvtRxOverflow)) {
-                        wifi_survey_line_discard(&line);
-                        discard_rx_stream(app);
-                        break;
-                    }
-                }
-                if(wifi_survey_line_feed(&line, (uint8_t)c) == WifiSurveyLineComplete)
+                if(wifi_survey_line_feed(&line, buf[i]) == WifiSurveyLineComplete)
                     handle_line(app, line.text);
             }
         }

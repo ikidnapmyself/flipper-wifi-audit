@@ -3,6 +3,7 @@ App(
     name="Wi-Fi Survey",
     apptype=FlipperAppType.EXTERNAL,
     entry_point="wifi_survey_app",
+    sources=["wifi_survey.c"],
     stack_size=4 * 1024,
     fap_category="GPIO",
     fap_icon="wifi_survey_10px.png",

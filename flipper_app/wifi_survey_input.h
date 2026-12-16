@@ -26,6 +26,35 @@ static inline void wifi_survey_line_discard(WifiSurveyLineBuffer* line)
     line->dropping = true;
 }
 
+#define WIFI_SURVEY_RX_POISON 0x18
+
+typedef struct {
+    bool resync;
+} WifiSurveyRxGuard;
+
+/*
+ * Bytes lost to a full RX stream corrupt exactly one line: the one whose head
+ * is already queued. After a loss, skip input up to the next newline, then
+ * queue POISON + '\n' together so the reader drops that line and nothing else.
+ */
+static inline size_t wifi_survey_rx_guard(
+    WifiSurveyRxGuard* guard, uint8_t byte, size_t space, uint8_t out[2])
+{
+    if(!guard->resync) {
+        if(space >= 1) {
+            out[0] = byte;
+            return 1;
+        }
+        guard->resync = true;
+        return 0;
+    }
+    if(byte != '\n' || space < 2) return 0;
+    out[0] = WIFI_SURVEY_RX_POISON;
+    out[1] = '\n';
+    guard->resync = false;
+    return 2;
+}
+
 static inline WifiSurveyLineResult wifi_survey_line_feed(WifiSurveyLineBuffer* line, uint8_t byte)
 {
     if(byte == '\n') {

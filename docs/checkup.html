@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-+XdzkMwJV84Y+kxnJ4n2BVxIgl1KlFzD6sm/8an4Qyo='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-SG7Hh5GNpVj0hFZogO3F5rTQM6qS+trIxmIwayyrGKo='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-src 'none'">
 <title>Flipper Wi-Fi Audit checkup</title>
 <meta name="claude:search" content="A browser checkup dashboard for the Flipper Wi-Fi Audit app: drop its report.txt, scan.csv, spots.csv, deauth_log_v2.csv and twin_log_v2.csv files (legacy logs are supported) to see security grades, room coverage, attack history, evil-twin finds and channel crowding. Data is processed locally.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-2 -2 14 14' shape-rendering='crispEdges'%3E%3Crect x='-2' y='-2' width='14' height='14' rx='3' fill='%23ff8200'/%3E%3Cpath d='M2 0h6v1H2zM1 1h1v1H1zM8 1h1v1H8zM0 2h1v1H0zM3 2h4v1H3zM9 2h1v1H9zM2 3h1v1H2zM7 3h1v1H7zM1 4h1v1H1zM4 4h2v1H4zM8 4h1v1H8zM3 5h1v1H3zM6 5h1v1H6zM4 7h2v2H4z' fill='%23140a00'/%3E%3C/svg%3E">
@@ -215,6 +215,9 @@ const BANDS = [
 const band = v => BANDS.find(b => v >= b.min);
 const FILES = ['report.txt','scan.csv','spots.csv','spots_before.csv','deauth_log.csv','deauth_log_v2.csv','twin_log.csv','twin_log_v2.csv'];
 const data = {};
+let sampleShown = false;
+function clearData() { for (const k of Object.keys(data)) delete data[k]; sampleShown = false; }
+function showSample() { clearData(); Object.assign(data, SAMPLE); sampleShown = true; }
 
 const lines = t => t.split(/\r?\n/).map(l => l.trimEnd()).filter(Boolean);
 
@@ -302,6 +305,7 @@ function kindOf(name, text) {
 function load(name, text) {
   const k = kindOf(name, text);
   if (!k) return false;
+  if (sampleShown) clearData();
   data[k] = text;
   return true;
 }
@@ -481,14 +485,14 @@ $('usb').addEventListener('click', async () => {
   } finally { btn.disabled = false; }
 });
 if (!FlipperSerial.supported()) { $('usb').disabled = true; $('usbstatus').textContent = 'Reading over USB needs Chrome or Edge on a computer. Drop the files instead.'; }
-$('sample').addEventListener('click', () => { Object.assign(data, SAMPLE); render(); });
-$('clear').addEventListener('click', () => { for (const k of Object.keys(data)) delete data[k]; render(); });
+$('sample').addEventListener('click', () => { showSample(); render(); });
+$('clear').addEventListener('click', () => { clearData(); render(); });
 const drop = $('drop');
 ['dragenter', 'dragover'].forEach(t => document.addEventListener(t, e => { e.preventDefault(); drop.classList.add('drag'); }));
 ['dragleave', 'drop'].forEach(t => document.addEventListener(t, e => { e.preventDefault(); if (t === 'drop' || !e.relatedTarget) drop.classList.remove('drag'); }));
 document.addEventListener('drop', e => loadFiles(e.dataTransfer.files));
 
-if (new URLSearchParams(location.search).has('sample')) Object.assign(data, SAMPLE);
+if (new URLSearchParams(location.search).has('sample')) showSample();
 render();
 })();
 </script>
